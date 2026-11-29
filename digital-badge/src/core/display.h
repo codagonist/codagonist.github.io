@@ -4,7 +4,8 @@
 class Display {
 public:
     void begin();
-    void showStartupScreen();
+    void showHomeScreen(int appIndex);
+    void showTouchFeedback(bool left, bool visible);
 };
 
 #endif

@@ -72,7 +72,7 @@ boolean XPT2046::pressed(void)
     if (digitalRead(_tirq) == HIGH) {
         return false;
     }
-    Serial.println("Pressed!");
+    // Serial.println("Pressed!");
     if (_spi) {
         _spi->beginTransaction(SPI_SETTING);
         digitalWrite(_cs, LOW);
