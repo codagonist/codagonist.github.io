@@ -1,4 +1,3 @@
-
 #include <Arduino.h>
 #include <SPI.h>
 #include <xpt2046.h>
@@ -17,8 +16,17 @@ int appIndex = 0;
 bool touchHandled = false;
 int activeSide = 0;
 
+
 void setup()
 {
+    // Enable power circuit
+    pinMode(14, OUTPUT);
+    digitalWrite(14, HIGH);
+
+    // Enable battery power
+    pinMode(10, OUTPUT);
+    digitalWrite(10, HIGH);
+
     display.begin();
     display.showHomeScreen(appIndex);
 
@@ -28,6 +36,7 @@ void setup()
     touch.setCal(150, 1800, 120, 1800, 240, 320);
     touch.setRotation(1);
 }
+
 
 void loop()
 {
