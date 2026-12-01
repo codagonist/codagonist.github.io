@@ -1,7 +1,8 @@
-
 #include <Arduino.h>
 #include <TFT_eSPI.h>
 #include "display.h"
+
+#include "apps/wandelgekkies/wandelgekkies.h"
 
 #define PWR_EN_PIN 10
 #define BK_LIGHT_PIN 38
@@ -146,4 +147,9 @@ void Display::showTouchFeedback(bool left, bool visible)
         tft.drawLine(291, 116, 297, 122, COLOR_MUTED);
         tft.drawLine(297, 122, 291, 128, COLOR_MUTED);
     }
+}
+
+void Display::showWandelgekkiesScreen()
+{
+    showWandelgekkies(tft);
 }

@@ -16,6 +16,8 @@ int appIndex = 0;
 bool touchHandled = false;
 int activeSide = 0;
 
+bool appOpen = false;
+
 
 void setup()
 {
@@ -47,23 +49,35 @@ void loop()
     {
         int x = touch.X();
 
-        if (x < 48)
+        if (appOpen)
+        {
+            // Terug naar de launcher
+            appOpen = false;
+            display.showHomeScreen(appIndex);
+        }
+        else if (x < 48)
         {
             // Links: vorige applicatie
             appIndex = (appIndex + APP_COUNT - 1) % APP_COUNT;
             activeSide = -1;
+
+            display.showHomeScreen(appIndex);
+            display.showTouchFeedback(true, true);
         }
         else if (x >= 272)
         {
             // Rechts: volgende applicatie
             appIndex = (appIndex + 1) % APP_COUNT;
             activeSide = 1;
-        }
 
-        if (activeSide != 0)
-        {
             display.showHomeScreen(appIndex);
-            display.showTouchFeedback(activeSide == -1, true);
+            display.showTouchFeedback(false, true);
+        }
+        else if (appIndex == 1)
+        {
+            // Open Wandelgekkies
+            appOpen = true;
+            display.showWandelgekkiesScreen();
         }
 
         touchHandled = true;

@@ -6,6 +6,7 @@ public:
     void begin();
     void showHomeScreen(int appIndex);
     void showTouchFeedback(bool left, bool visible);
+    void showWandelgekkiesScreen();
 };
 
 #endif
