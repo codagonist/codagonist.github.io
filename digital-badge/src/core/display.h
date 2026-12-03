@@ -1,12 +1,11 @@
-#ifndef DISPLAY_H
-#define DISPLAY_H
+#pragma once
+#include <lvgl.h>
 
-class Display {
-public:
-    void begin();
-    void showHomeScreen(int appIndex);
-    void showTouchFeedback(bool left, bool visible);
-    void showWandelgekkiesScreen();
-};
+// Starts the TFT + LVGL. Call once from setup().
+void displayBegin();
 
-#endif
+// Landscape is 320x240, portrait 240x320. LVGL rotates the whole screen.
+void displaySetLandscape(bool landscape);
+
+// Call from loop().
+void displayUpdate();

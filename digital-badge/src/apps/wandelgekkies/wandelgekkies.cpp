@@ -1,24 +1,17 @@
 #include "wandelgekkies.h"
-#include "wandelgekkies_logo.h"
 
-void showWandelgekkies(TFT_eSPI& tft)
+lv_obj_t *wandelgekkiesScreen(lv_event_cb_t onTap)
 {
-    // Achtergrond: okergeel #fdaf0f
-    uint16_t background = tft.color565(253, 175, 15);
+    lv_obj_t *scr = lv_obj_create(nullptr);
+    lv_obj_set_style_bg_color(scr, lv_color_hex(0xFDAF0F), 0);   // #fdaf0f
+    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+    lv_obj_add_event_cb(scr, onTap, LV_EVENT_CLICKED, nullptr);
 
-    tft.fillScreen(background);
-
-    // Logo centreren op het display
-    int x = (tft.width() - WANDELGEKKIES_LOGO_WIDTH) / 2;
-    int y = (tft.height() - WANDELGEKKIES_LOGO_HEIGHT) / 2;
-
-    // Witte bitmap tekenen; transparante pixels blijven geel
-    tft.drawBitmap(
-        x,
-        y,
-        wandelgekkiesLogoBitmap,
-        WANDELGEKKIES_LOGO_WIDTH,
-        WANDELGEKKIES_LOGO_HEIGHT,
-        TFT_WHITE
-    );
+    lv_obj_t *logo = lv_img_create(scr);
+    lv_img_set_src(logo, &wandelgekkies_logo);
+    // alpha-only image: it is drawn in the recolor colour
+    lv_obj_set_style_img_recolor(logo, lv_color_white(), 0);
+    lv_obj_set_style_img_recolor_opa(logo, LV_OPA_COVER, 0);
+    lv_obj_center(logo);
+    return scr;
 }
