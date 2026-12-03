@@ -9,14 +9,86 @@
 
 TFT_eSPI tft = TFT_eSPI();
 
-// Kleuren
-#define COLOR_BACKGROUND 0x091A2B
-#define COLOR_PANEL      0x10283B
-#define COLOR_ACCENT     0x35C5D8
-#define COLOR_TEXT       0xF2F5F7
-#define COLOR_MUTED      0x91A6B5
-#define COLOR_DIVIDER    0x294253
-#define COLOR_BATTERY    0x65D69A
+// Kleuren – warm lichtbeige met okergele accenten
+#define COLOR_BACKGROUND 0xF79C  // Lichtbeige
+#define COLOR_PANEL      0xE6D8  // Iets donkerder beige
+#define COLOR_ACCENT     0xD525  // Okergeel
+#define COLOR_TEXT       0x2103  // Donkerbruin
+#define COLOR_MUTED      0x7BAC  // Warm grijs
+#define COLOR_DIVIDER    0xD6B5  // Beige scheidingslijn
+#define COLOR_BATTERY    0xD525  // Okergeel
+
+// Navigatiepijlen
+void drawArrow(bool left, uint16_t color)
+{
+    int y = 157;
+
+    if (left)
+    {
+        tft.fillTriangle(
+            20, y,
+            32, y - 11,
+            32, y + 11,
+            color
+        );
+    }
+    else
+    {
+        tft.fillTriangle(
+            220, y,
+            208, y - 11,
+            208, y + 11,
+            color
+        );
+    }
+}
+
+// Batterij
+void drawBattery()
+{
+    tft.drawRoundRect(169, 13, 23, 13, 3, COLOR_TEXT);
+    tft.fillRect(192, 17, 3, 5, COLOR_TEXT);
+    tft.fillRect(172, 16, 16, 7, COLOR_BATTERY);
+
+    tft.setTextDatum(MR_DATUM);
+    tft.setTextColor(COLOR_TEXT, COLOR_BACKGROUND);
+    tft.drawString("78%", 224, 20, 2);
+}
+
+// Visitekaartje-icoon
+void drawBusinessCardIcon()
+{
+    tft.drawRoundRect(76, 116, 88, 59, 7, COLOR_TEXT);
+
+    // Persoon
+    tft.drawCircle(98, 137, 8, COLOR_TEXT);
+    tft.drawLine(87, 160, 109, 160, COLOR_TEXT);
+    tft.drawLine(87, 160, 91, 150, COLOR_TEXT);
+    tft.drawLine(109, 160, 105, 150, COLOR_TEXT);
+
+    // Tekstregels
+    tft.drawFastHLine(116, 132, 34, COLOR_TEXT);
+    tft.drawFastHLine(116, 143, 34, COLOR_TEXT);
+    tft.drawFastHLine(116, 154, 25, COLOR_TEXT);
+}
+
+// Wandelgekkies-icoon
+void drawFootstepsIcon()
+{
+    // Linkervoet
+    tft.fillEllipse(103, 148, 10, 17, COLOR_TEXT);
+    tft.fillCircle(95, 128, 4, COLOR_TEXT);
+    tft.fillCircle(102, 124, 4, COLOR_TEXT);
+    tft.fillCircle(109, 127, 3, COLOR_TEXT);
+    tft.fillCircle(114, 132, 3, COLOR_TEXT);
+
+    // Rechtervoet
+    tft.fillEllipse(139, 158, 10, 17, COLOR_TEXT);
+    tft.fillCircle(131, 138, 4, COLOR_TEXT);
+    tft.fillCircle(138, 134, 4, COLOR_TEXT);
+    tft.fillCircle(145, 137, 3, COLOR_TEXT);
+    tft.fillCircle(150, 142, 3, COLOR_TEXT);
+}
 
 void Display::begin()
 {
@@ -28,128 +100,116 @@ void Display::begin()
     Serial.begin(115200);
 
     tft.begin();
-    tft.setRotation(1);
+
+    // Portrait: 240 x 320
+    tft.setRotation(0);
 
     digitalWrite(BK_LIGHT_PIN, HIGH);
 }
 
-
 void Display::showHomeScreen(int appIndex)
 {
+    // Launcher altijd in portretstand
+    tft.setRotation(0);
+
     tft.fillScreen(COLOR_BACKGROUND);
 
     // Topbar: tijd
     tft.setTextDatum(ML_DATUM);
     tft.setTextColor(COLOR_TEXT, COLOR_BACKGROUND);
-    tft.drawString("10:08", 18, 19, 2);
+    tft.drawString("10:08", 16, 20, 2);
 
-    // Topbar: batterij
+    // Batterijpercentage
     tft.setTextDatum(MR_DATUM);
     tft.setTextColor(COLOR_MUTED, COLOR_BACKGROUND);
-    tft.drawString("78%", 286, 19, 2);
+    tft.drawString("78%", 207, 20, 2);
 
     // Batterij-icoon
-    tft.drawRoundRect(294, 11, 19, 16, 3, COLOR_MUTED);
-    tft.fillRect(313, 16, 3, 6, COLOR_MUTED);
-    tft.fillRect(297, 14, 12, 10, COLOR_BATTERY);
+    tft.drawRoundRect(214, 13, 19, 14, 3, COLOR_MUTED);
+    tft.fillRect(233, 17, 3, 6, COLOR_MUTED);
+    tft.fillRoundRect(217, 16, 12, 8, 2, COLOR_ACCENT);
 
-    // Scheidingslijn onder topbar
-    tft.drawFastHLine(16, 38, 288, COLOR_DIVIDER);
+    // Scheidingslijn
+    tft.drawFastHLine(16, 43, 208, COLOR_DIVIDER);
 
-    // Centrale applicatie-achtergrond
-    tft.fillRoundRect(116, 61, 88, 82, 12, COLOR_PANEL);
+    // Navigatiepijlen
+    tft.drawLine(20, 157, 14, 163, COLOR_MUTED);
+    tft.drawLine(14, 163, 20, 169, COLOR_MUTED);
 
+    tft.drawLine(220, 157, 226, 163, COLOR_MUTED);
+    tft.drawLine(226, 163, 220, 169, COLOR_MUTED);
+
+    // App-icoon
     if (appIndex == 0)
     {
-        // Applicatie-icoon: visitekaartje
-        tft.drawRoundRect(135, 78, 50, 36, 5, COLOR_ACCENT);
+        // Visitekaartje
+        tft.drawRoundRect(85, 111, 70, 53, 8, COLOR_ACCENT);
 
-        // Avatar
-        tft.drawCircle(147, 91, 6, COLOR_TEXT);
-        tft.drawArc(147, 105, 8, 8, 180, 360, COLOR_TEXT, COLOR_PANEL);
+        // Profielafbeelding
+        tft.fillCircle(105, 130, 7, COLOR_ACCENT);
+        tft.fillRoundRect(96, 140, 18, 12, 6, COLOR_ACCENT);
 
         // Tekstregels
-        tft.drawFastHLine(160, 88, 17, COLOR_TEXT);
-        tft.drawFastHLine(160, 96, 17, COLOR_MUTED);
-        tft.drawFastHLine(141, 106, 38, COLOR_ACCENT);
-
-        // Applicatienaam
-        tft.setTextDatum(MC_DATUM);
-        tft.setTextColor(COLOR_TEXT, COLOR_BACKGROUND);
-        tft.drawString("visitekaartje", 160, 163, 4);
-
-        // Subtekst
-        tft.setTextColor(COLOR_MUTED, COLOR_BACKGROUND);
-        tft.drawString("tik om te openen", 160, 188, 2);
+        tft.drawFastHLine(121, 127, 24, COLOR_TEXT);
+        tft.drawFastHLine(121, 136, 24, COLOR_MUTED);
+        tft.drawFastHLine(121, 145, 18, COLOR_MUTED);
     }
     else if (appIndex == 1)
     {
-        // Applicatie-icoon: voetstappen
-        tft.fillCircle(145, 96, 7, COLOR_ACCENT);
-        tft.fillCircle(140, 84, 3, COLOR_ACCENT);
-        tft.fillCircle(148, 82, 3, COLOR_ACCENT);
-        tft.fillCircle(155, 111, 7, COLOR_ACCENT);
-        tft.fillCircle(151, 99, 3, COLOR_ACCENT);
-        tft.fillCircle(159, 97, 3, COLOR_ACCENT);
+        // Wandelgekkies: twee voetafdrukken
+        // Linkervoet
+        tft.fillEllipse(103, 143, 9, 15, COLOR_ACCENT);
 
-        // Applicatienaam
-        tft.setTextDatum(MC_DATUM);
-        tft.setTextColor(COLOR_TEXT, COLOR_BACKGROUND);
-        tft.drawString("wandelgekkies", 160, 163, 4);
+        tft.fillCircle(96, 122, 3, COLOR_ACCENT);
+        tft.fillCircle(102, 117, 4, COLOR_ACCENT);
+        tft.fillCircle(109, 117, 4, COLOR_ACCENT);
+        tft.fillCircle(115, 121, 3, COLOR_ACCENT);
+        tft.fillCircle(119, 127, 2, COLOR_ACCENT);
 
-        // Subtekst
-        tft.setTextColor(COLOR_MUTED, COLOR_BACKGROUND);
-        tft.drawString("tik om te openen", 160, 188, 2);
+        // Rechtervoet
+        tft.fillEllipse(139, 151, 9, 15, COLOR_ACCENT);
+
+        tft.fillCircle(132, 130, 3, COLOR_ACCENT);
+        tft.fillCircle(138, 125, 4, COLOR_ACCENT);
+        tft.fillCircle(145, 125, 4, COLOR_ACCENT);
+        tft.fillCircle(151, 129, 3, COLOR_ACCENT);
+        tft.fillCircle(155, 135, 2, COLOR_ACCENT);
     }
 
-    // Pagina-indicator: twee applicaties
-    const int dotY = 220;
-    const int dotSpacing = 17;
-    const int firstDotX = 151;
+    // Applicatienaam: bewust kleiner zodat deze op één regel past
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(COLOR_TEXT, COLOR_BACKGROUND);
 
-    for (int i = 0; i < 2; i++)
+    if (appIndex == 0)
     {
-        uint16_t color = (i == appIndex) ? COLOR_ACCENT : COLOR_MUTED;
-        int radius = (i == appIndex) ? 4 : 3;
-
-        tft.fillCircle(firstDotX + (i * dotSpacing), dotY, radius, color);
+        tft.drawString("Visitekaartje", 120, 205, 2);
+    }
+    else
+    {
+        tft.drawString("Wandelgekkies", 120, 205, 2);
     }
 
-    // Navigatiechevrons
-    tft.drawLine(29, 116, 23, 122, COLOR_MUTED);
-    tft.drawLine(23, 122, 29, 128, COLOR_MUTED);
+    // Subtekst
+    tft.setTextColor(COLOR_MUTED, COLOR_BACKGROUND);
+    tft.drawString("tik om te openen", 120, 230, 2);
 
-    tft.drawLine(291, 116, 297, 122, COLOR_MUTED);
-    tft.drawLine(297, 122, 291, 128, COLOR_MUTED);
+    // Pagina-indicator
+    tft.fillCircle(112, 282, appIndex == 0 ? 4 : 3, appIndex == 0 ? COLOR_ACCENT : COLOR_MUTED);
+    tft.fillCircle(128, 282, appIndex == 1 ? 4 : 3, appIndex == 1 ? COLOR_ACCENT : COLOR_MUTED);
 }
 
 void Display::showTouchFeedback(bool left, bool visible)
 {
-    const int zoneWidth = 48;
-    const int zoneTop = 39;
-    const int zoneHeight = 201;
-
-    const int zoneX = left ? 0 : 320 - zoneWidth;
-
-    uint16_t color = visible ? COLOR_PANEL : COLOR_BACKGROUND;
-
-    // Aanraakstrook inkleuren
-    tft.fillRect(zoneX, zoneTop, zoneWidth, zoneHeight, color);
-
-    // Chevron opnieuw tekenen
-    if (left)
-    {
-        tft.drawLine(29, 116, 23, 122, COLOR_MUTED);
-        tft.drawLine(23, 122, 29, 128, COLOR_MUTED);
-    }
-    else
-    {
-        tft.drawLine(291, 116, 297, 122, COLOR_MUTED);
-        tft.drawLine(297, 122, 291, 128, COLOR_MUTED);
-    }
+    drawArrow(
+        left,
+        visible ? COLOR_ACCENT : COLOR_TEXT
+    );
 }
 
 void Display::showWandelgekkiesScreen()
 {
+    // Wandelgekkies gebruikt de oorspronkelijke landschapsstand
+    tft.setRotation(1);
+
     showWandelgekkies(tft);
 }
