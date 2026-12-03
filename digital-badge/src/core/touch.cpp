@@ -34,5 +34,6 @@ void touchBegin()
     lv_indev_drv_init(&indevDrv);
     indevDrv.type = LV_INDEV_TYPE_POINTER;
     indevDrv.read_cb = readCb;
+    indevDrv.long_press_time = 900;        // ms; holding the screen this long leaves the business card
     lv_indev_drv_register(&indevDrv);
 }

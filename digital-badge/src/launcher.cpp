@@ -22,9 +22,10 @@ struct App {
     void (*open)();              // nullptr = not built yet
 };
 
+static void openVisitekaartje();
 static void openWandelgekkies();
 static const App APPS[] = {
-    {"visitekaartje", &visitekaartje_icon, nullptr},
+    {"visitekaartje", &visitekaartje_icon, openVisitekaartje},
     {"wandelgekkies", &wandelgekkies_icon, openWandelgekkies},
 };
 static const int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
@@ -76,6 +77,16 @@ static void onWandelgekkiesTap(lv_event_t *)
 {
     setOrientation(false);
     launcherShow();                      // rebuilds the home screen; old screen is deleted by lv_scr_load_anim
+}
+
+static void onVisitekaartjeHome(lv_event_t *)
+{
+    launcherShow();                      // long press on the card: back to the home screen
+}
+
+static void openVisitekaartje()
+{
+    lv_scr_load_anim(visitekaartjeScreen(onVisitekaartjeHome), LV_SCR_LOAD_ANIM_NONE, 0, 0, true);
 }
 
 static void openWandelgekkies()

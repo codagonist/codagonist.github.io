@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 64 px
  * Bpp: 4
- * Opts: --font /var/folders/52/7h2_2xw96hz4ghy74fnvh45h0000gq/T/tmp8a4qw4n5/Montserrat-Light.ttf -r 0x2D -r 0x30-0x3A --size 64 --bpp 4 --format lvgl --no-compress --lv-include lvgl.h -o src/fonts/clock_font.c
+ * Opts: --font /var/folders/52/7h2_2xw96hz4ghy74fnvh45h0000gq/T/tmp6ekl3lq1/Montserrat-Light.ttf -r 0x2D -r 0x30-0x3A --size 64 --bpp 4 --format lvgl --no-compress --lv-include lvgl.h -o src/fonts/clock_font.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
