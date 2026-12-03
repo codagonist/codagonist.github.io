@@ -13,7 +13,7 @@ typedef struct {
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern const lv_img_dsc_t wandelgekkies_base;           // lettering, everything that does not move
+extern const logo_piece_t wandelgekkies_text[3];       // lettering: "de", "Wandelgekkies", "Rotterdam"
 extern const logo_piece_t wandelgekkies_rays[5];        // left to right
 extern const logo_piece_t wandelgekkies_dashes[15];     // left to right
 extern const logo_piece_t wandelgekkies_left_foot[6];   // sole first, then 5 toes (big toe first)
