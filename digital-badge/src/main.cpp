@@ -1,12 +1,12 @@
 #include <Arduino.h>
 #include <SPI.h>
 #include <xpt2046.h>
+#include "config.h"
 #include "core/display.h"
 
 Display display;
 
-// Touch: SCLK 1, MISO 4, MOSI 3, CS 2, IRQ 9
-XPT2046 touch(SPI, 2, 9);
+XPT2046 touch(SPI, PIN_TOUCH_CS, PIN_TOUCH_IRQ);
 
 const int APP_COUNT = 2;
 int appIndex = 0;
@@ -17,19 +17,19 @@ bool appOpen = false;
 
 void setup()
 {
-    pinMode(14, OUTPUT);
-    digitalWrite(14, HIGH);
+    pinMode(PIN_PWR_ON, OUTPUT);
+    digitalWrite(PIN_PWR_ON, HIGH);
 
-    pinMode(10, OUTPUT);
-    digitalWrite(10, HIGH);
+    pinMode(PIN_PWR_EN, OUTPUT);
+    digitalWrite(PIN_PWR_EN, HIGH);
 
     display.begin();
     display.showHomeScreen(appIndex);
 
-    SPI.begin(1, 4, 3, 2);
+    SPI.begin(PIN_TOUCH_SCLK, PIN_TOUCH_MISO, PIN_TOUCH_MOSI, PIN_TOUCH_CS);
 
-    touch.begin(240, 320);
-    touch.setCal(150, 1800, 120, 1800, 240, 320);
+    touch.begin(SCREEN_W, SCREEN_H);
+    touch.setCal(TOUCH_CAL_XMIN, TOUCH_CAL_XMAX, TOUCH_CAL_YMIN, TOUCH_CAL_YMAX, SCREEN_W, SCREEN_H);
     touch.setRotation(0);
 }
 
@@ -46,7 +46,7 @@ void loop()
             appOpen = false;
             display.showHomeScreen(appIndex);
         }
-        else if (x < 40)
+        else if (x < NAV_ZONE_W)
         {
             appIndex = (appIndex + APP_COUNT - 1) % APP_COUNT;
             activeSide = -1;
@@ -54,7 +54,7 @@ void loop()
             display.showHomeScreen(appIndex);
             display.showTouchFeedback(true, true);
         }
-        else if (x >= 200)
+        else if (x >= SCREEN_W - NAV_ZONE_W)
         {
             appIndex = (appIndex + 1) % APP_COUNT;
             activeSide = 1;

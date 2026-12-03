@@ -1,11 +1,9 @@
 #include <Arduino.h>
 #include <TFT_eSPI.h>
 #include "display.h"
+#include "config.h"
 
 #include "apps/wandelgekkies/wandelgekkies.h"
-
-#define PWR_EN_PIN 10
-#define BK_LIGHT_PIN 38
 
 TFT_eSPI tft = TFT_eSPI();
 
@@ -43,59 +41,12 @@ void drawArrow(bool left, uint16_t color)
     }
 }
 
-// Batterij
-void drawBattery()
-{
-    tft.drawRoundRect(169, 13, 23, 13, 3, COLOR_TEXT);
-    tft.fillRect(192, 17, 3, 5, COLOR_TEXT);
-    tft.fillRect(172, 16, 16, 7, COLOR_BATTERY);
-
-    tft.setTextDatum(MR_DATUM);
-    tft.setTextColor(COLOR_TEXT, COLOR_BACKGROUND);
-    tft.drawString("78%", 224, 20, 2);
-}
-
-// Visitekaartje-icoon
-void drawBusinessCardIcon()
-{
-    tft.drawRoundRect(76, 116, 88, 59, 7, COLOR_TEXT);
-
-    // Persoon
-    tft.drawCircle(98, 137, 8, COLOR_TEXT);
-    tft.drawLine(87, 160, 109, 160, COLOR_TEXT);
-    tft.drawLine(87, 160, 91, 150, COLOR_TEXT);
-    tft.drawLine(109, 160, 105, 150, COLOR_TEXT);
-
-    // Tekstregels
-    tft.drawFastHLine(116, 132, 34, COLOR_TEXT);
-    tft.drawFastHLine(116, 143, 34, COLOR_TEXT);
-    tft.drawFastHLine(116, 154, 25, COLOR_TEXT);
-}
-
-// Wandelgekkies-icoon
-void drawFootstepsIcon()
-{
-    // Linkervoet
-    tft.fillEllipse(103, 148, 10, 17, COLOR_TEXT);
-    tft.fillCircle(95, 128, 4, COLOR_TEXT);
-    tft.fillCircle(102, 124, 4, COLOR_TEXT);
-    tft.fillCircle(109, 127, 3, COLOR_TEXT);
-    tft.fillCircle(114, 132, 3, COLOR_TEXT);
-
-    // Rechtervoet
-    tft.fillEllipse(139, 158, 10, 17, COLOR_TEXT);
-    tft.fillCircle(131, 138, 4, COLOR_TEXT);
-    tft.fillCircle(138, 134, 4, COLOR_TEXT);
-    tft.fillCircle(145, 137, 3, COLOR_TEXT);
-    tft.fillCircle(150, 142, 3, COLOR_TEXT);
-}
-
 void Display::begin()
 {
-    pinMode(PWR_EN_PIN, OUTPUT);
-    digitalWrite(PWR_EN_PIN, HIGH);
+    pinMode(PIN_PWR_EN, OUTPUT);
+    digitalWrite(PIN_PWR_EN, HIGH);
 
-    pinMode(BK_LIGHT_PIN, OUTPUT);
+    pinMode(PIN_BACKLIGHT, OUTPUT);
 
     Serial.begin(115200);
 
@@ -104,7 +55,7 @@ void Display::begin()
     // Portrait: 240 x 320
     tft.setRotation(0);
 
-    digitalWrite(BK_LIGHT_PIN, HIGH);
+    digitalWrite(PIN_BACKLIGHT, HIGH);
 }
 
 void Display::showHomeScreen(int appIndex)
