@@ -5,6 +5,8 @@ The source is AI-made pixel art without a perfectly even pixel grid. This crops 
 shrinks it to a clean GRID x GRID pixel grid, reduces it to COLOURS colours and shows it at 2x (nearest neighbour),
 so every pixel on the badge is a crisp square. Output: LVGL true-colour (RGB565) image, 2*GRID square.
 
+The hoodie is recoloured bordeaux (set HOODIE = None for the original grey).
+
 Run from the project root:  python3 tools/make_avatar.py [preview.png]
 Needs: pip install pillow numpy
 """
@@ -17,14 +19,22 @@ OUT = "src/apps/visitekaartje/visitekaartje_avatar.c"
 GRID = 100          # avatar is GRID x GRID source pixels, shown at 2x
 COLOURS = 28
 CROP_TOP = 60       # top of the square in the source (head starts at about y=100)
+HOODIE = (1.9, 0.45, 0.7)   # bordeaux: each hoodie pixel keeps its brightness, times these r, g, b factors; None = keep grey
+HOODIE_FROM_Y = 62          # hoodie only exists below this row of the GRID x GRID image (glasses sit above it)
 BLACK_BELOW = 24    # anything darker than this is the background: pure black, so it blends into the screen
 
 img = Image.open(SRC).convert("RGB")
 side = img.width
 img = img.crop((0, CROP_TOP, side, CROP_TOP + side)).resize((GRID, GRID), Image.LANCZOS)
-a = np.asarray(img)
+a = np.asarray(img).copy()
 bg = a.max(axis=2) < BLACK_BELOW
-a = a.copy()
+if HOODIE:
+    r, g, b = (a[..., i].astype(float) for i in range(3))
+    lum = 0.3 * r + 0.59 * g + 0.11 * b
+    hood = (b >= r - 2) & (lum < 110) & (g - r < 40) & ~bg        # dark and bluish-grey; not skin, beard or cyan outline
+    hood[:HOODIE_FROM_Y] = False
+    for i in range(3):
+        a[..., i] = np.where(hood, np.clip(lum * HOODIE[i], 0, 255), a[..., i])
 a[bg] = 0
 img = Image.fromarray(a).quantize(COLOURS, method=Image.MEDIANCUT, dither=Image.NONE).convert("RGB")
 a = np.asarray(img).copy()
