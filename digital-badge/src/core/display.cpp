@@ -38,6 +38,7 @@ void displayBegin()
     tft.fillScreen(TFT_BLACK);   // no white flash before the first frame
 
     lv_init();
+    lv_log_register_print_cb([](const char *msg) { Serial.print(msg); });   // LVGL warnings over USB serial
     lv_disp_draw_buf_init(&drawBuf, buf, nullptr, SCREEN_W * 20);
     lv_disp_drv_init(&dispDrv);
     dispDrv.hor_res = SCREEN_W;
