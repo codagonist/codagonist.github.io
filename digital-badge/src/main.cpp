@@ -2,6 +2,7 @@
 #include "config.h"
 #include "core/display.h"
 #include "core/touch.h"
+#include "core/clock.h"
 #include "launcher.h"
 
 void setup()
@@ -11,6 +12,7 @@ void setup()
 
     displayBegin();
     touchBegin();
+    clockBegin();
     launcherShow();
 }
 

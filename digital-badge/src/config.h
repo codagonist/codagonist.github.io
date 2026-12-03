@@ -2,7 +2,8 @@
 
 // ---- Board pins (LilyGo T-HMI) ----
 #define PIN_PWR_EN      10   // peripheral power enable
-#define PIN_PWR_ON      14   // power-on / battery hold (meaning unverified against schematic)
+#define PIN_PWR_ON      14   // HIGH keeps the board powered when running on battery (LOW = power off), per LilyGo power_on example
+#define PIN_BAT_ADC     5    // battery voltage through a /2 divider
 #define PIN_BACKLIGHT   38
 
 // Touch controller (XPT2046) on its own SPI bus

@@ -4,6 +4,8 @@
 #include "fonts/fonts.h"
 #include "core/display.h"
 #include "core/touch.h"
+#include "core/battery.h"
+#include "core/clock.h"
 #include "apps/visitekaartje/visitekaartje.h"
 #include "apps/wandelgekkies/wandelgekkies.h"
 
@@ -95,13 +97,39 @@ static void onArrow(lv_event_t *e)
 
 // ---- screen parts --------------------------------------------------------
 
+static lv_obj_t *clockLabel;
+
+static void updateClock()
+{
+    if (!lv_obj_is_valid(clockLabel)) return;                                // screen was replaced (e.g. app open)
+    int h, m;
+    if (clockNow(h, m)) lv_label_set_text_fmt(clockLabel, "%02d:%02d", h, m);
+    else lv_label_set_text(clockLabel, "--:--");                             // time not known yet
+}
+
+static lv_obj_t *battLabel, *battFill;
+
+static void updateBattery()
+{
+    if (!lv_obj_is_valid(battLabel) || !lv_obj_is_valid(battFill)) return;   // screen was replaced (e.g. app open)
+    int pct = batteryPercent();
+    lv_label_set_text_fmt(battLabel, "%d%%", pct);
+    lv_obj_set_width(battFill, 1 + 9 * pct / 100);                           // inner width of the icon: 1..10 px
+}
+
 static void battery(lv_obj_t *scr)
 {
-    centerAt(label(scr, "78%", &lv_font_montserrat_14, C_INK), 192, 12);
-    lv_obj_t *body = box(scr, 18, 12, 1, C_INK, 1);
-    centerAt(body, 227, 12);
-    centerAt(box(scr, 2, 6, 0, C_INK), 237, 12);
-    centerAt(box(scr, 10, 8, 0, C_INK), 227, 12);
+    battLabel = label(scr, "", &lv_font_montserrat_14, C_INK);
+    lv_obj_set_width(battLabel, 40);                                         // fixed box, right-aligned: no jitter when digits change
+    lv_obj_set_style_text_align(battLabel, LV_TEXT_ALIGN_RIGHT, 0);
+    centerAt(battLabel, 186, 12);
+    centerAt(box(scr, 18, 12, 1, C_INK, 1), 227, 12);                        // body outline
+    centerAt(box(scr, 2, 6, 0, C_INK), 237, 12);                             // nub
+    battFill = box(scr, 10, 8, 0, C_INK);
+    lv_obj_align(battFill, LV_ALIGN_TOP_LEFT, 222, 8);                       // fill grows to the right
+    updateBattery();
+    static lv_timer_t *timer = lv_timer_create([](lv_timer_t *) { updateBattery(); }, 10000, nullptr);
+    (void)timer;
 }
 
 // Chevron pointing left (dir -1) or right (dir 1); the tap area is larger than the drawing.
@@ -130,7 +158,11 @@ void launcherShow()
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
     battery(scr);
-    centerAt(label(scr, "10:08", &clock_font, C_INK), SCREEN_W / 2, 76);     // static until a real clock exists
+    clockLabel = label(scr, "", &clock_font, C_INK);
+    centerAt(clockLabel, SCREEN_W / 2, 76);
+    updateClock();
+    static lv_timer_t *clockTimer = lv_timer_create([](lv_timer_t *) { updateClock(); }, 1000, nullptr);
+    (void)clockTimer;
     centerAt(box(scr, 208, 1, 0, C_LINE), SCREEN_W / 2, 112);
 
     // Current app: tap icon, name or hint to open it
