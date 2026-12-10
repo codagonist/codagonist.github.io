@@ -8,6 +8,7 @@
 #include "core/clock.h"
 #include "apps/visitekaartje/visitekaartje.h"
 #include "apps/wandelgekkies/wandelgekkies.h"
+#include "apps/gallery/gallery.h"
 
 // Warm beige palette. Background picked by eye on the device (swatch C of a 12-colour test): the panel
 // renders cooler/bluer than the values suggest, so don't judge these hex values on a monitor or photo.
@@ -24,9 +25,11 @@ struct App {
 
 static void openVisitekaartje();
 static void openWandelgekkies();
+static void openGallery();
 static const App APPS[] = {
     {"visitekaartje", &visitekaartje_icon, openVisitekaartje},
     {"wandelgekkies", &wandelgekkies_icon, openWandelgekkies},
+    {"gallery", &gallery_icon, openGallery},
 };
 static const int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
 static int currentApp = 0;
@@ -87,6 +90,11 @@ static void onVisitekaartjeHome(lv_event_t *)
 static void openVisitekaartje()
 {
     lv_scr_load_anim(visitekaartjeScreen(onVisitekaartjeHome), LV_SCR_LOAD_ANIM_NONE, 0, 0, true);
+}
+
+static void openGallery()
+{
+    lv_scr_load_anim(galleryScreen(onVisitekaartjeHome), LV_SCR_LOAD_ANIM_NONE, 0, 0, true);   // long press = home, same as the card
 }
 
 static void openWandelgekkies()
