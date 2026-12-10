@@ -6,6 +6,11 @@
 #define PIN_BAT_ADC     5    // battery voltage through a /2 divider
 #define PIN_BACKLIGHT   38
 
+// microSD slot, 1-bit SDMMC
+#define PIN_SD_CMD      11
+#define PIN_SD_CLK      12
+#define PIN_SD_D0       13
+
 // Touch controller (XPT2046) on its own SPI bus
 #define PIN_TOUCH_SCLK  1
 #define PIN_TOUCH_MISO  4
