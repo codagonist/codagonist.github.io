@@ -20,8 +20,8 @@ from PIL import Image
 SRC = "assets/visitekaartje_avatar_source.jpg"
 SRC_THUMB = "assets/visitekaartje_avatar_thumb_source.png"
 OUT_DIR = "src/apps/visitekaartje/"
-PAGE3_GRID, PAGE3_CROP_H = 85, 1100      # page 3 images: 85 pixels wide (170 on screen), 1100 source px tall (shows the hand)
-GRID = 100          # avatar is GRID x GRID source pixels, shown at 2x
+PAGE3_GRID, PAGE3_CROP_H = 96, 1100      # page 3 images: 96 pixels wide (192 on screen), 1100 source px tall (shows the hand)
+GRID = 120          # avatar is GRID x GRID source pixels, shown at 2x (240 = full screen width)
 COLOURS = 28
 CROP_TOP = 60       # top of the square in the source (head starts at about y=100)
 HOODIE = (1.9, 0.45, 0.7)   # bordeaux: each hoodie pixel keeps its brightness, times these r, g, b factors; None = keep grey

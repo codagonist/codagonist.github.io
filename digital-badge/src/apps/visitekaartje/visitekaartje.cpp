@@ -5,18 +5,19 @@
 extern "C" const lv_img_dsc_t visitekaartje_avatar, visitekaartje_hello, visitekaartje_thumb;   // tools/make_avatar.py
 
 // ---- what the card says (change here) ---------------------------------------
-static const char *NAME     = "Jeff";
+static const char *NAME     = "Jeff Klunder";
 static const char *ROLE     = "Frontend Developer";
-static const char *LOCATION = "Rotterdam, NL";
 static const char *QR_URL   = "https://www.instagram.com/jeffklunder/";
 static const char *QR_LABEL = "@jeffklunder";
 static const char *GREETING = "Hi there! :-)";
+static const char *TAGLINE  = "Build \xC2\xB7 Code \xC2\xB7 Share";
 
 // Page 3 animation (ms since the page was shown)
 static const int32_t TYPE_AT    = 400;     // the greeting starts to appear
 static const int32_t TYPE_STEP  = 70;      // one more character every this long
 static const int32_t THUMB_AT   = 2000;    // the thumb fades in
 static const int32_t THUMB_FADE = 350;
+static const int32_t TAG_FADE   = 300;     // the tagline fades in once the greeting is typed
 
 // Black background (an LCD shows black with the backlight only), cyan accents.
 #define C_BG    lv_color_hex(0x000000)
@@ -30,7 +31,6 @@ static const int32_t BLINK_MAX   = 5500;
 static const int32_t BLINK_CLOSE = 70;
 static const int32_t BLINK_HOLD  = 60;
 static const int32_t BLINK_OPEN  = 90;
-static const int LID_W = 24, LID_H = 12;                      // eye patch size in screen pixels; its position differs per page
 #define C_LID   lv_color_hex(0xE99A80)                         // skin around the eyes; tune by eye on the device
 #define C_LASH  lv_color_hex(0x623439)
 
@@ -78,7 +78,7 @@ static lv_obj_t *avatar(lv_obj_t *parent)
 {
     lv_obj_t *a = plain(lv_img_create(parent));
     lv_img_set_src(a, &visitekaartje_avatar);
-    lv_obj_align(a, LV_ALIGN_TOP_MID, 0, 87);            // 200 x 200, centre at y = 187
+    lv_obj_align(a, LV_ALIGN_TOP_MID, 0, 80);            // 240 x 240, flush with the bottom edge
     return a;
 }
 
@@ -87,6 +87,7 @@ struct Blink {
     int32_t start;        // when the current pause began
     int32_t wait;         // how long this pause lasts
     int h;                // current eyelid height
+    int maxH;             // height when the eye is closed
 };
 static Blink blinks[2];   // [0] = page 1, [1] = page 3
 
@@ -96,9 +97,9 @@ static void animateBlink(void *page, int32_t)
     int32_t dt = lv_tick_elaps(b.start) - b.wait;             // time since the blink began (negative while waiting)
     int h = 0;
     if (dt >= 0) {
-        if (dt < BLINK_CLOSE) h = LID_H * dt / BLINK_CLOSE;
-        else if (dt < BLINK_CLOSE + BLINK_HOLD) h = LID_H;
-        else if (dt < BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN) h = LID_H * (BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN - dt) / BLINK_OPEN;
+        if (dt < BLINK_CLOSE) h = b.maxH * dt / BLINK_CLOSE;
+        else if (dt < BLINK_CLOSE + BLINK_HOLD) h = b.maxH;
+        else if (dt < BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN) h = b.maxH * (BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN - dt) / BLINK_OPEN;
         else {
             b.start = lv_tick_get();
             b.wait = lv_rand(BLINK_MIN, BLINK_MAX);
@@ -113,13 +114,13 @@ static void animateBlink(void *page, int32_t)
     }
 }
 
-// Eyelids for the avatar on page p. x0/x1 = left/right eye patch, y = top of both, in page pixels.
-// Create them after the avatar image(s) so they are drawn on top.
-static void eyelids(lv_obj_t *p, Blink &b, int x0, int x1, int y)
+// Eyelids for the avatar on page p. x[]/w[] = left/right eye patch, y = top of both, h = patch height when closed,
+// all in page pixels. Create them after the avatar image(s) so they are drawn on top.
+static void eyelids(lv_obj_t *p, Blink &b, const int x[2], const int w[2], int y, int h)
 {
-    int x[2] = {x0, x1};
+    b.maxH = h;
     for (int i = 0; i < 2; i++) {
-        b.lid[i] = box(p, x[i], y, LID_W, 2, C_LID);
+        b.lid[i] = box(p, x[i], y, w[i], 2, C_LID);
         lv_obj_set_style_border_side(b.lid[i], LV_BORDER_SIDE_BOTTOM, 0);   // lash line along the lower edge
         lv_obj_set_style_border_width(b.lid[i], 2, 0);
         lv_obj_set_style_border_color(b.lid[i], C_LASH, 0);
@@ -144,8 +145,8 @@ static void pageIntro(lv_obj_t *p)
     box(p, 20, 50, 200, 2, C_CYAN);
     label(p, ROLE, &pixel_20, C_LIGHT, 70);
     avatar(p);
-    eyelids(p, blinks[0], 90, 138, 165);                  // avatar sits at x 20, y 87
-    label(p, LOCATION, &pixel_16, C_CYAN, 306);
+    static const int x[2] = {82, 140}, w[2] = {28, 28};   // avatar sits at x 0, y 80
+    eyelids(p, blinks[0], x, w, 172, 14);
 }
 
 static void pageConnect(lv_obj_t *p)
@@ -162,9 +163,10 @@ static void pageConnect(lv_obj_t *p)
     label(p, "Scan the QR code", &pixel_16, C_DIM, 302);
 }
 
-static lv_obj_t *greeting, *thumb;
+static lv_obj_t *greeting, *tagline, *thumb;
 static int32_t helloStart;    // when page 3 was shown
 static int helloShown;        // characters of the greeting currently on screen
+static int tagOpa;            // current opacity of the tagline
 
 static void animateHello(void *, int32_t)
 {
@@ -180,32 +182,58 @@ static void animateHello(void *, int32_t)
         helloShown = n;
     }
 
-    int32_t o = t <= THUMB_AT ? 0 : t >= THUMB_AT + THUMB_FADE ? 255 : 255 * (t - THUMB_AT) / THUMB_FADE;
+    int32_t tagAt = TYPE_AT + strlen(GREETING) * TYPE_STEP + 150;            // after the greeting is typed
+    int o = t <= tagAt ? 0 : t >= tagAt + TAG_FADE ? 255 : 255 * (t - tagAt) / TAG_FADE;
+    if (o != tagOpa) { lv_obj_set_style_text_opa(tagline, o, 0); tagOpa = o; }
+
+    o = t <= THUMB_AT ? 0 : t >= THUMB_AT + THUMB_FADE ? 255 : 255 * (t - THUMB_AT) / THUMB_FADE;
     if (lv_obj_get_style_img_opa(thumb, 0) != o) lv_obj_set_style_img_opa(thumb, o, 0);
+}
+
+// Pixel-art speech bubble outline (2 px line, corners cut in steps). The bottom line has a gap at tx..tx+20 that the
+// tail fills: a stepped V whose outline continues the border. Built from plain boxes, so it stays crisp.
+static void bubble(lv_obj_t *p, int x, int y, int w, int h, int tx)
+{
+    const int tw = 20, by = y + h - 2;
+    box(p, x + 4, y, w - 8, 2, C_CYAN);                               // top
+    box(p, x + 4, by, tx - (x + 4), 2, C_CYAN);                       // bottom, left of the tail
+    box(p, tx + tw, by, x + w - 4 - (tx + tw), 2, C_CYAN);            // bottom, right of the tail
+    box(p, x, y + 4, 2, h - 8, C_CYAN);                               // left
+    box(p, x + w - 2, y + 4, 2, h - 8, C_CYAN);                       // right
+    box(p, x + 2, y + 2, 2, 2, C_CYAN);                               // corner steps
+    box(p, x + w - 4, y + 2, 2, 2, C_CYAN);
+    box(p, x + 2, y + h - 4, 2, 2, C_CYAN);
+    box(p, x + w - 4, y + h - 4, 2, 2, C_CYAN);
+    for (int i = 0; i < 5; i++) {                                     // tail: both sides step inwards to a point
+        box(p, tx + 2 * i, by + 2 * i, 2, 2, C_CYAN);
+        box(p, tx + tw - 2 - 2 * i, by + 2 * i, 2, 2, C_CYAN);
+    }
 }
 
 static void pageHello(lv_obj_t *p)
 {
-    box(p, 40, 12, 160, 54, C_CYAN, 2);                   // speech bubble with a stepped (pixel) tail
-    box(p, 60, 66, 12, 8, C_CYAN);
-    box(p, 52, 74, 8, 8, C_CYAN);
+    bubble(p, 20, 8, 200, 62, 106);                       // greeting + tagline; the tail (x 106..126) points at the head
     greeting = plain(lv_label_create(p));                 // typed out letter by letter, so it is left-aligned
     lv_label_set_text(greeting, "");
     lv_obj_set_style_text_font(greeting, &pixel_20, 0);
     lv_obj_set_style_text_color(greeting, C_LIGHT, 0);
-    lv_obj_set_pos(greeting, 66, 39 - lv_font_get_line_height(&pixel_20) / 2);
+    lv_obj_set_pos(greeting, 32, 28 - lv_font_get_line_height(&pixel_20) / 2);
+    tagline = plain(lv_label_create(p));
+    lv_label_set_text(tagline, TAGLINE);
+    lv_obj_set_style_text_font(tagline, &pixel_16, 0);
+    lv_obj_set_style_text_color(tagline, C_CYAN, 0);
+    lv_obj_set_style_text_opa(tagline, LV_OPA_TRANSP, 0);
+    lv_obj_set_pos(tagline, 32, 52 - lv_font_get_line_height(&pixel_16) / 2);
 
     lv_obj_t *hello = plain(lv_img_create(p));            // avatar without thumb; the thumbs-up version fades in on top
     lv_img_set_src(hello, &visitekaartje_hello);
-    lv_obj_align(hello, LV_ALIGN_TOP_MID, 0, 80);
+    lv_obj_align(hello, LV_ALIGN_TOP_MID, 0, 84);         // 192 x 236, flush with the bottom edge
     thumb = plain(lv_img_create(p));
     lv_img_set_src(thumb, &visitekaartje_thumb);
-    lv_obj_align(thumb, LV_ALIGN_TOP_MID, 0, 80);
+    lv_obj_align(thumb, LV_ALIGN_TOP_MID, 0, 84);
     lv_obj_set_style_img_opa(thumb, LV_OPA_TRANSP, 0);
-    eyelids(p, blinks[1], 91, 135, 144);                  // images sit at x 35, y 80; the thumb version's eyes are ~2 px lower, the patch covers both
-
-    box(p, 28, 290, 184, 26, C_DIM, 2);
-    label(p, "Build \xC2\xB7 Code \xC2\xB7 Share", &pixel_16, C_CYAN, 303);
+    static const int x[2] = {92, 136}, w[2] = {24, 28};   // images sit at x 24, y 84; the thumb version's eyes are ~1 px different, the patch covers both
+    eyelids(p, blinks[1], x, w, 158, 12);
 }
 
 // ---- navigation -----------------------------------------------------------------
@@ -239,6 +267,7 @@ static void showPage(int i)
     if (current == 2) {
         helloStart = lv_tick_get();
         helloShown = -1;
+        tagOpa = -1;
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, pages[2]);                      // deleted together with the page
