@@ -5,6 +5,7 @@
 #include "core/clock.h"
 #include "core/sd.h"
 #include "core/power.h"
+#include "core/backlight.h"
 #include "launcher.h"
 
 void setup()
@@ -22,6 +23,7 @@ void setup()
 void loop()
 {
     displayUpdate();
+    backlightUpdate();
     powerUpdate();
     delay(5);
 }

@@ -1,6 +1,7 @@
 #include "power.h"
 #include <Arduino.h>
 #include "../config.h"
+#include "backlight.h"
 
 void powerUpdate()
 {
@@ -14,6 +15,6 @@ void powerUpdate()
     if (!pressedAt) pressedAt = millis();
     if (millis() - pressedAt < POWER_OFF_HOLD_MS) return;
 
-    digitalWrite(PIN_BACKLIGHT, LOW);     // dark first, so it also looks off on USB
+    backlightOff();                       // dark first, so it also looks off on USB
     digitalWrite(PIN_PWR_ON, LOW);        // releases the power latch: board dies on battery
 }

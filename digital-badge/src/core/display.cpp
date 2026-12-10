@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <TFT_eSPI.h>
 #include "display.h"
+#include "backlight.h"
 #include "config.h"
 
 static TFT_eSPI tft;
@@ -47,7 +48,7 @@ void displayBegin()
     dispDrv.draw_buf = &drawBuf;
     lv_disp_drv_register(&dispDrv);
 
-    digitalWrite(PIN_BACKLIGHT, HIGH);
+    backlightBegin();
 }
 
 void displayUpdate()

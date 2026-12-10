@@ -4,13 +4,23 @@
 #include <lvgl.h>
 #include "touch.h"
 #include "config.h"
+#include "backlight.h"
 
 static XPT2046 touch(SPI, PIN_TOUCH_CS, PIN_TOUCH_IRQ);
 static lv_indev_drv_t indevDrv;
 
+// A touch that wakes the dimmed screen only wakes it: LVGL is told "not pressed" until the finger lifts, so the tap
+// does not also turn a page or close an app. We reset LVGL's idle timer ourselves, because it only counts presses it sees.
 static void readCb(lv_indev_drv_t *, lv_indev_data_t *d)
 {
-    if (touch.pressed()) {
+    static bool wasPressed, swallow;
+    bool pressed = touch.pressed();
+    if (pressed && !wasPressed && backlightDimmed()) swallow = true;
+    if (!pressed) swallow = false;
+    wasPressed = pressed;
+
+    if (pressed && swallow) lv_disp_trig_activity(nullptr);
+    if (pressed && !swallow) {
         d->state = LV_INDEV_STATE_PR;
         d->point.x = touch.X();
         d->point.y = touch.Y();
