@@ -34,6 +34,15 @@ static const int32_t BLINK_OPEN  = 90;
 #define C_LID   lv_color_hex(0xE99A80)                         // skin around the eyes; tune by eye on the device
 #define C_LASH  lv_color_hex(0x623439)
 
+// Breathing: the head and face stay put, shoulders and hoodie rise 2 px (= one avatar pixel) for a moment and drop
+// again. Slow rest, short lift: an even up-down loop reads as bobbing. Each avatar is drawn twice: a full copy that
+// moves (the "body" container) and a clipped copy of the head on top that never moves (the "head" container).
+static const int32_t BREATH_PERIOD = 4400;   // ms per breath; tune by eye on the device
+static const int32_t BREATH_UP_AT  = 2000;   // lifted from this moment ...
+static const int32_t BREATH_UP_FOR = 1200;   // ... for this long
+static const int32_t BREATH_STEP = 200;   // ms spent at the 1 px half-way position on the way up and down
+static const int BREATH_PX = 2;
+
 static const int PAGES = 3;
 static lv_obj_t *pages[PAGES];
 static int current;
@@ -74,16 +83,30 @@ static lv_obj_t *box(lv_obj_t *parent, int x, int y, int w, int h, lv_color_t co
     return o;
 }
 
-static lv_obj_t *avatar(lv_obj_t *parent)
+// A box (page pixels) that clips what is inside it: the part of the avatar that must not move when breathing.
+static lv_obj_t *headLayer(lv_obj_t *p, int x, int y, int w, int h)
+{
+    lv_obj_t *o = plain(lv_obj_create(p));
+    lv_obj_remove_style_all(o);
+    lv_obj_set_pos(o, x, y);
+    lv_obj_set_size(o, w, h);
+    return o;
+}
+
+// Avatar image at page position ix, iy inside parent; if parent is a head layer at hx, hy the image is shifted back so it lines up.
+static lv_obj_t *avatar(lv_obj_t *parent, int hx = 0, int hy = 0)
 {
     lv_obj_t *a = plain(lv_img_create(parent));
     lv_img_set_src(a, &visitekaartje_avatar);
-    lv_obj_align(a, LV_ALIGN_TOP_MID, 0, 80);            // 240 x 240, flush with the bottom edge
+    lv_obj_set_pos(a, 0 - hx, 82 - hy);            // 240 x 240; bottom 2 px are off-screen so the body can rise without a gap
     return a;
 }
 
 struct Blink {
     lv_obj_t *lid[2];     // left and right eyelid
+    lv_obj_t *body;       // holds the full avatar image(s); moved up and down to breathe
+    int32_t t0;           // when breathing began (page shown)
+    int dy;               // current body offset
     int32_t start;        // when the current pause began
     int32_t wait;         // how long this pause lasts
     int h;                // current eyelid height
@@ -94,6 +117,11 @@ static Blink blinks[2];   // [0] = page 1, [1] = page 3
 static void animateBlink(void *page, int32_t)
 {
     Blink &b = *(Blink *)lv_obj_get_user_data((lv_obj_t *)page);
+    int32_t ph = lv_tick_elaps(b.t0) % BREATH_PERIOD;
+    int32_t up = ph - BREATH_UP_AT;                                       // time since the lift began
+    int dy = 0;
+    if (up >= 0 && up < BREATH_UP_FOR) dy = (up < BREATH_STEP || up >= BREATH_UP_FOR - BREATH_STEP) ? -BREATH_PX / 2 : -BREATH_PX;   // half-way step in and out
+    if (dy != b.dy) { b.dy = dy; lv_obj_set_y(b.body, dy); }
     int32_t dt = lv_tick_elaps(b.start) - b.wait;             // time since the blink began (negative while waiting)
     int h = 0;
     if (dt >= 0) {
@@ -116,17 +144,18 @@ static void animateBlink(void *page, int32_t)
 
 // Eyelids for the avatar on page p. x[]/w[] = left/right eye patch, y = top of both, h = patch height when closed,
 // all in page pixels. Create them after the avatar image(s) so they are drawn on top.
-static void eyelids(lv_obj_t *p, Blink &b, const int x[2], const int w[2], int y, int h)
+static void eyelids(lv_obj_t *p, lv_obj_t *body, lv_obj_t *head, int ox, int oy, Blink &b, const int x[2], const int w[2], int y, int h)
 {
     b.maxH = h;
+    b.body = body;
     for (int i = 0; i < 2; i++) {
-        b.lid[i] = box(p, x[i], y, w[i], 2, C_LID);
+        b.lid[i] = box(head, x[i] - ox, y - oy, w[i], 2, C_LID);   // x, y in page pixels; head sits at ox, oy
         lv_obj_set_style_border_side(b.lid[i], LV_BORDER_SIDE_BOTTOM, 0);   // lash line along the lower edge
         lv_obj_set_style_border_width(b.lid[i], 2, 0);
         lv_obj_set_style_border_color(b.lid[i], C_LASH, 0);
         lv_obj_add_flag(b.lid[i], LV_OBJ_FLAG_HIDDEN);
     }
-    lv_obj_set_user_data(p, &b);
+    lv_obj_set_user_data(p, &b);                                           // the blink animation finds its data via the page
 }
 
 static lv_obj_t *newPage(lv_obj_t *scr)
@@ -144,9 +173,13 @@ static void pageIntro(lv_obj_t *p)
     label(p, NAME, &pixel_28, C_CYAN, 28);
     box(p, 20, 50, 200, 2, C_CYAN);
     label(p, ROLE, &pixel_20, C_LIGHT, 70);
-    avatar(p);
-    static const int x[2] = {82, 140}, w[2] = {28, 28};   // avatar sits at x 0, y 80
-    eyelids(p, blinks[0], x, w, 172, 14);
+    lv_obj_t *body = newPage(p);
+    avatar(body);                                         // 240 x 240 at x 0, y 82; bottom 2 px are off-screen so the body can rise without a gap
+    const int hx = 50, hy = 82;                           // head layer: x 50..190, down to just under the beard
+    lv_obj_t *head = headLayer(p, hx, hy, 140, 212);
+    avatar(head, hx, hy);
+    static const int x[2] = {82, 140}, w[2] = {28, 28};
+    eyelids(p, body, head, hx, hy, blinks[0], x, w, 174, 14);
 }
 
 static void pageConnect(lv_obj_t *p)
@@ -163,7 +196,7 @@ static void pageConnect(lv_obj_t *p)
     label(p, "Scan the QR code", &pixel_16, C_DIM, 302);
 }
 
-static lv_obj_t *greeting, *tagline, *thumb;
+static lv_obj_t *greeting, *tagline, *thumb, *thumb2;   // thumb2 = the head layer's copy, fades together with thumb
 static int32_t helloStart;    // when page 3 was shown
 static int helloShown;        // characters of the greeting currently on screen
 static int tagOpa;            // current opacity of the tagline
@@ -187,7 +220,10 @@ static void animateHello(void *, int32_t)
     if (o != tagOpa) { lv_obj_set_style_text_opa(tagline, o, 0); tagOpa = o; }
 
     o = t <= THUMB_AT ? 0 : t >= THUMB_AT + THUMB_FADE ? 255 : 255 * (t - THUMB_AT) / THUMB_FADE;
-    if (lv_obj_get_style_img_opa(thumb, 0) != o) lv_obj_set_style_img_opa(thumb, o, 0);
+    if (lv_obj_get_style_img_opa(thumb, 0) != o) {
+        lv_obj_set_style_img_opa(thumb, o, 0);
+        lv_obj_set_style_img_opa(thumb2, o, 0);
+    }
 }
 
 // Pixel-art speech bubble outline (2 px line, corners cut in steps). The bottom line has a gap at tx..tx+20 that the
@@ -225,15 +261,21 @@ static void pageHello(lv_obj_t *p)
     lv_obj_set_style_text_opa(tagline, LV_OPA_TRANSP, 0);
     lv_obj_set_pos(tagline, 32, 52 - lv_font_get_line_height(&pixel_16) / 2);
 
-    lv_obj_t *hello = plain(lv_img_create(p));            // avatar without thumb; the thumbs-up version fades in on top
-    lv_img_set_src(hello, &visitekaartje_hello);
-    lv_obj_align(hello, LV_ALIGN_TOP_MID, 0, 84);         // 192 x 236, flush with the bottom edge
-    thumb = plain(lv_img_create(p));
-    lv_img_set_src(thumb, &visitekaartje_thumb);
-    lv_obj_align(thumb, LV_ALIGN_TOP_MID, 0, 84);
-    lv_obj_set_style_img_opa(thumb, LV_OPA_TRANSP, 0);
-    static const int x[2] = {92, 136}, w[2] = {24, 28};   // images sit at x 24, y 84; the thumb version's eyes are ~1 px different, the patch covers both
-    eyelids(p, blinks[1], x, w, 158, 12);
+    lv_obj_t *body = newPage(p);                          // full copy of the avatar images; moves when breathing
+    lv_obj_t *head = headLayer(p, 58, 86, 120, 176);      // clipped copy of the head on top; never moves (hand and shoulders are outside it)
+    for (lv_obj_t *layer : (lv_obj_t *[]){body, head}) {                // images are 192 x 236 at x 24, y 86; bottom 2 px off-screen
+        int ox = layer == head ? 58 : 0, oy = layer == head ? 86 : 0;
+        lv_obj_t *hello = plain(lv_img_create(layer));              // avatar without thumb; the thumbs-up version fades in on top
+        lv_img_set_src(hello, &visitekaartje_hello);
+        lv_obj_set_pos(hello, 24 - ox, 86 - oy);
+        lv_obj_t *t = plain(lv_img_create(layer));
+        lv_img_set_src(t, &visitekaartje_thumb);
+        lv_obj_set_pos(t, 24 - ox, 86 - oy);
+        lv_obj_set_style_img_opa(t, LV_OPA_TRANSP, 0);
+        (layer == head ? thumb2 : thumb) = t;
+    }
+    static const int x[2] = {92, 136}, w[2] = {24, 28};   // the thumb version's eyes are ~1 px different, the patch covers both
+    eyelids(p, body, head, 58, 86, blinks[1], x, w, 160, 12);
 }
 
 // ---- navigation -----------------------------------------------------------------
@@ -253,6 +295,9 @@ static void showPage(int i)
         bl.start = lv_tick_get();
         bl.wait = 1500;                                     // first blink soon after the page appears
         bl.h = 0;
+        bl.t0 = lv_tick_get();
+        bl.dy = 0;
+        lv_obj_set_y(bl.body, 0);
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, pages[k]);                      // deleted together with the page
