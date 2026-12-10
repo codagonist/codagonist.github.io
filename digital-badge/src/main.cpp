@@ -5,6 +5,7 @@
 #include "core/clock.h"
 #include "core/sd.h"
 #include "core/power.h"
+#include "core/homebtn.h"
 #include "core/backlight.h"
 #include "launcher.h"
 
@@ -25,5 +26,9 @@ void loop()
     displayUpdate();
     backlightUpdate();
     powerUpdate();
+    if (homeButtonPressed()) {
+        lv_disp_trig_activity(NULL);     // also wakes a dimmed screen
+        launcherHome();
+    }
     delay(5);
 }

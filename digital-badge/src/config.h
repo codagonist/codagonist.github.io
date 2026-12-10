@@ -9,6 +9,7 @@
 #define BACKLIGHT_DIM     25    // brightness when idle
 #define BACKLIGHT_IDLE_MS 30000 // no touch for this long = dim
 #define PIN_BTN_PWR     21   // ON/OFF button, readable by firmware (HIGH while pressed). BOOT button is GPIO 0.
+#define PIN_BTN_HOME    0    // BOOT button (LOW while pressed), used as home button after boot
 #define POWER_OFF_HOLD_MS 1500   // hold this long to switch off
 
 // microSD slot, 1-bit SDMMC

@@ -76,10 +76,15 @@ static void setOrientation(bool landscape)
     touchSetLandscape(landscape);
 }
 
-static void onWandelgekkiesTap(lv_event_t *)
+void launcherHome()
 {
     setOrientation(false);
     launcherShow();                      // rebuilds the home screen; old screen is deleted by lv_scr_load_anim
+}
+
+static void onWandelgekkiesTap(lv_event_t *)
+{
+    launcherHome();
 }
 
 static void onVisitekaartjeHome(lv_event_t *)
