@@ -24,6 +24,16 @@ static const int32_t THUMB_FADE = 350;
 #define C_LIGHT lv_color_hex(0xBDF3FF)
 #define C_DIM   lv_color_hex(0x0E7490)
 
+// Page 1 and 3 blink: skin-coloured eyelids drop over the eyes (all values in ms or screen pixels)
+static const int32_t BLINK_MIN   = 2500;   // random pause between two blinks
+static const int32_t BLINK_MAX   = 5500;
+static const int32_t BLINK_CLOSE = 70;
+static const int32_t BLINK_HOLD  = 60;
+static const int32_t BLINK_OPEN  = 90;
+static const int LID_W = 24, LID_H = 12;                      // eye patch size in screen pixels; its position differs per page
+#define C_LID   lv_color_hex(0xE99A80)                         // skin around the eyes; tune by eye on the device
+#define C_LASH  lv_color_hex(0x623439)
+
 static const int PAGES = 3;
 static lv_obj_t *pages[PAGES];
 static int current;
@@ -72,6 +82,52 @@ static lv_obj_t *avatar(lv_obj_t *parent)
     return a;
 }
 
+struct Blink {
+    lv_obj_t *lid[2];     // left and right eyelid
+    int32_t start;        // when the current pause began
+    int32_t wait;         // how long this pause lasts
+    int h;                // current eyelid height
+};
+static Blink blinks[2];   // [0] = page 1, [1] = page 3
+
+static void animateBlink(void *page, int32_t)
+{
+    Blink &b = *(Blink *)lv_obj_get_user_data((lv_obj_t *)page);
+    int32_t dt = lv_tick_elaps(b.start) - b.wait;             // time since the blink began (negative while waiting)
+    int h = 0;
+    if (dt >= 0) {
+        if (dt < BLINK_CLOSE) h = LID_H * dt / BLINK_CLOSE;
+        else if (dt < BLINK_CLOSE + BLINK_HOLD) h = LID_H;
+        else if (dt < BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN) h = LID_H * (BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN - dt) / BLINK_OPEN;
+        else {
+            b.start = lv_tick_get();
+            b.wait = lv_rand(BLINK_MIN, BLINK_MAX);
+        }
+    }
+    h &= ~1;                                                  // even heights: the avatar's pixels are 2x2
+    if (h == b.h) return;                                     // only touch the objects when it changes
+    b.h = h;
+    for (lv_obj_t *l : b.lid) {
+        if (h) { lv_obj_set_height(l, h); lv_obj_clear_flag(l, LV_OBJ_FLAG_HIDDEN); }
+        else lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+// Eyelids for the avatar on page p. x0/x1 = left/right eye patch, y = top of both, in page pixels.
+// Create them after the avatar image(s) so they are drawn on top.
+static void eyelids(lv_obj_t *p, Blink &b, int x0, int x1, int y)
+{
+    int x[2] = {x0, x1};
+    for (int i = 0; i < 2; i++) {
+        b.lid[i] = box(p, x[i], y, LID_W, 2, C_LID);
+        lv_obj_set_style_border_side(b.lid[i], LV_BORDER_SIDE_BOTTOM, 0);   // lash line along the lower edge
+        lv_obj_set_style_border_width(b.lid[i], 2, 0);
+        lv_obj_set_style_border_color(b.lid[i], C_LASH, 0);
+        lv_obj_add_flag(b.lid[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_set_user_data(p, &b);
+}
+
 static lv_obj_t *newPage(lv_obj_t *scr)
 {
     lv_obj_t *p = plain(lv_obj_create(scr));
@@ -88,6 +144,7 @@ static void pageIntro(lv_obj_t *p)
     box(p, 20, 50, 200, 2, C_CYAN);
     label(p, ROLE, &pixel_20, C_LIGHT, 70);
     avatar(p);
+    eyelids(p, blinks[0], 90, 138, 165);                  // avatar sits at x 20, y 87
     label(p, LOCATION, &pixel_16, C_CYAN, 306);
 }
 
@@ -145,6 +202,7 @@ static void pageHello(lv_obj_t *p)
     lv_img_set_src(thumb, &visitekaartje_thumb);
     lv_obj_align(thumb, LV_ALIGN_TOP_MID, 0, 80);
     lv_obj_set_style_img_opa(thumb, LV_OPA_TRANSP, 0);
+    eyelids(p, blinks[1], 91, 135, 144);                  // images sit at x 35, y 80; the thumb version's eyes are ~2 px lower, the patch covers both
 
     box(p, 28, 290, 184, 26, C_DIM, 2);
     label(p, "Build \xC2\xB7 Code \xC2\xB7 Share", &pixel_16, C_CYAN, 303);
@@ -158,6 +216,23 @@ static void showPage(int i)
     for (int k = 0; k < PAGES; k++) {
         if (k == current) lv_obj_clear_flag(pages[k], LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(pages[k], LV_OBJ_FLAG_HIDDEN);
+    }
+
+    for (int k = 0; k < PAGES; k += 2) {                    // pages 1 and 3 blink while they are shown
+        lv_anim_del(pages[k], animateBlink);
+        if (current != k) continue;
+        Blink &bl = blinks[k / 2];
+        bl.start = lv_tick_get();
+        bl.wait = 1500;                                     // first blink soon after the page appears
+        bl.h = 0;
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, pages[k]);                      // deleted together with the page
+        lv_anim_set_exec_cb(&a, animateBlink);
+        lv_anim_set_values(&a, 0, 1000);                    // value unused; this only calls animateBlink on every frame
+        lv_anim_set_time(&a, 1000);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+        lv_anim_start(&a);
     }
 
     lv_anim_del(pages[2], animateHello);                    // page 3 plays its animation from the start every time it is shown
