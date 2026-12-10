@@ -5,6 +5,8 @@
 #define PIN_PWR_ON      14   // HIGH keeps the board powered when running on battery (LOW = power off), per LilyGo power_on example
 #define PIN_BAT_ADC     5    // battery voltage through a /2 divider
 #define PIN_BACKLIGHT   38
+#define PIN_BTN_PWR     21   // ON/OFF button, readable by firmware (HIGH while pressed). BOOT button is GPIO 0.
+#define POWER_OFF_HOLD_MS 1500   // hold this long to switch off
 
 // microSD slot, 1-bit SDMMC
 #define PIN_SD_CMD      11

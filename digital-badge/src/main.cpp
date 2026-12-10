@@ -4,6 +4,7 @@
 #include "core/touch.h"
 #include "core/clock.h"
 #include "core/sd.h"
+#include "core/power.h"
 #include "launcher.h"
 
 void setup()
@@ -21,5 +22,6 @@ void setup()
 void loop()
 {
     displayUpdate();
+    powerUpdate();
     delay(5);
 }
