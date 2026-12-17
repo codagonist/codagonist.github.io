@@ -18,6 +18,8 @@ import sys
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
+from make_avatar import HOODIE         # same bordeaux as the card
+
 OUT = "src/apps/avatar/avatar_art"
 W, H = 240, 320
 BODY_TOP = 180                       # above this row the body is hidden behind the head: not stored, not redrawn
@@ -42,13 +44,26 @@ HEART = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"]
 ZZZ = ["11111", "00010", "00100", "01000", "11111"]
 
 
+def recolour_hoodie(img):
+    """Navy hoodie -> HOODIE colour, keeping each pixel's brightness. Skin, beard and the blue outline stay."""
+    a = np.asarray(img).copy()
+    r, g, b = (a[..., i].astype(float) for i in range(3))
+    lum = 0.3 * r + 0.59 * g + 0.11 * b
+    hood = (b >= r - 2) & (b < 110) & (lum < 110)
+    hood[:184] = False                 # glasses and eyes are above the collar
+    hood[:239, 80:161] = False         # beard
+    for i in range(3):
+        a[..., i] = np.where(hood, np.clip(lum * HOODIE[i], 0, 255), a[..., i])
+    return Image.fromarray(a)
+
+
 def picture(mood):
     """One source -> RGBA canvas, 240 x 322: scaled to 320 high, centred (shoulders cropped)."""
     a = Image.open(f"assets/avatar_{mood}.png").convert("RGBA").crop(ART_BOX)
     a = a.resize((round(a.width * H / a.height), H), Image.LANCZOS)
     c = Image.new("RGBA", (W, H + PAD))
     c.alpha_composite(a, (0, PAD), ((a.width - W) // 2, 0))
-    return c
+    return recolour_hoodie(c) if HOODIE else c
 
 
 def on_black(img):
