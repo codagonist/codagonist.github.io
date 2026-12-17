@@ -1,5 +1,6 @@
 #include "visitekaartje.h"
 #include "config.h"
+#include "core/pixelui.h"
 #include "fonts/fonts.h"
 
 extern "C" const lv_img_dsc_t visitekaartje_avatar, visitekaartje_hello, visitekaartje_thumb;   // tools/make_avatar.py
@@ -226,29 +227,9 @@ static void animateHello(void *, int32_t)
     }
 }
 
-// Pixel-art speech bubble outline (2 px line, corners cut in steps). The bottom line has a gap at tx..tx+20 that the
-// tail fills: a stepped V whose outline continues the border. Built from plain boxes, so it stays crisp.
-static void bubble(lv_obj_t *p, int x, int y, int w, int h, int tx)
-{
-    const int tw = 20, by = y + h - 2;
-    box(p, x + 4, y, w - 8, 2, C_CYAN);                               // top
-    box(p, x + 4, by, tx - (x + 4), 2, C_CYAN);                       // bottom, left of the tail
-    box(p, tx + tw, by, x + w - 4 - (tx + tw), 2, C_CYAN);            // bottom, right of the tail
-    box(p, x, y + 4, 2, h - 8, C_CYAN);                               // left
-    box(p, x + w - 2, y + 4, 2, h - 8, C_CYAN);                       // right
-    box(p, x + 2, y + 2, 2, 2, C_CYAN);                               // corner steps
-    box(p, x + w - 4, y + 2, 2, 2, C_CYAN);
-    box(p, x + 2, y + h - 4, 2, 2, C_CYAN);
-    box(p, x + w - 4, y + h - 4, 2, 2, C_CYAN);
-    for (int i = 0; i < 5; i++) {                                     // tail: both sides step inwards to a point
-        box(p, tx + 2 * i, by + 2 * i, 2, 2, C_CYAN);
-        box(p, tx + tw - 2 - 2 * i, by + 2 * i, 2, 2, C_CYAN);
-    }
-}
-
 static void pageHello(lv_obj_t *p)
 {
-    bubble(p, 20, 8, 200, 62, 106);                       // greeting + tagline; the tail (x 106..126) points at the head
+    pixelBubble(p, 20, 8, 200, 62, 106);                  // greeting + tagline; the tail (x 106..126) points at the head
     greeting = plain(lv_label_create(p));                 // typed out letter by letter, so it is left-aligned
     lv_label_set_text(greeting, "");
     lv_obj_set_style_text_font(greeting, &pixel_20, 0);

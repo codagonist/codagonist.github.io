@@ -18,13 +18,14 @@ void setup()
     touchBegin();
     clockBegin();
     sdBegin();
-    launcherShow();
+    launcherShowAvatar();
 }
 
 void loop()
 {
     displayUpdate();
     backlightUpdate();
+    launcherUpdate();
     powerUpdate();
     if (homeButtonPressed()) {
         lv_disp_trig_activity(NULL);     // also wakes a dimmed screen

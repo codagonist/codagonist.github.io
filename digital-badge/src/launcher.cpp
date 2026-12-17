@@ -6,6 +6,7 @@
 #include "core/touch.h"
 #include "core/battery.h"
 #include "core/clock.h"
+#include "apps/avatar/avatar.h"
 #include "apps/visitekaartje/visitekaartje.h"
 #include "apps/wandelgekkies/wandelgekkies.h"
 #include "apps/gallery/gallery.h"
@@ -92,6 +93,11 @@ static void onVisitekaartjeHome(lv_event_t *)
     launcherShow();                      // long press on the card: back to the home screen
 }
 
+void launcherShowAvatar()
+{
+    lv_scr_load_anim(avatarScreen(launcherShow), LV_SCR_LOAD_ANIM_NONE, 0, 0, true);
+}
+
 static void openVisitekaartje()
 {
     lv_scr_load_anim(visitekaartjeScreen(onVisitekaartjeHome), LV_SCR_LOAD_ANIM_NONE, 0, 0, true);
@@ -122,6 +128,7 @@ static void onArrow(lv_event_t *e)
 // ---- screen parts --------------------------------------------------------
 
 static lv_obj_t *clockLabel;
+static lv_obj_t *homeScreen;              // the home screen while it exists
 
 static void updateClock()
 {
@@ -212,4 +219,15 @@ void launcherShow()
                  SCREEN_W / 2 + (i - (APP_COUNT - 1) / 2.0f) * 16, 300);
 
     lv_scr_load_anim(scr, LV_SCR_LOAD_ANIM_NONE, 0, 0, true);
+    homeScreen = scr;
+    lv_obj_add_event_cb(scr, [](lv_event_t *e) {
+        if (lv_event_get_target(e) == homeScreen) homeScreen = nullptr;    // an app may get the same address later
+    }, LV_EVENT_DELETE, nullptr);
+}
+
+void launcherUpdate()
+{
+    // only the home screen: an open app (QR code, photos) is never taken away
+    if (homeScreen && lv_scr_act() == homeScreen && lv_disp_get_inactive_time(nullptr) > AVATAR_IDLE_MS)
+        launcherShowAvatar();
 }
