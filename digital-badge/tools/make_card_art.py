@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the Visitekaartje avatar images (src/apps/visitekaartje/card_art.{c,h}) from assets/avatar_*.png.
 
-  card_neutral   240 x 240, head and shoulders, hoodie bordeaux (pages 1 and 3)
+  card_neutral   240 x 246, head and shoulders, hoodie bordeaux (pages 1 and 3)
   card_thumb     just the thumbs-up hand (RGBA) at CARD_THUMB_X/Y: it fades in over the neutral picture, so the head never changes.
                  The source is scaled and moved so its head lies on the neutral head, then only the hand is cut out.
   card_eyes_*    eye strips (half / closed) for blinking
@@ -19,6 +19,7 @@ THUMB_POS = (0, 0)
 OUT = "src/apps/visitekaartje/card_art"
 S = 240                                  # canvas size; the avatar canvas of the full-screen avatar is 320 high
 K = S / 320
+EXTRA = 6                                # spare rows under the picture, so the body can rise 4 px without a gap
 EYES = (58, 71, 182, 89)                 # x0, y0, x1, y1: both eyes, on the 240 x 240 canvas
 # thumbs-up source -> 512 x 512 neutral frame: scale and where the source point (THUMB_AT) lands. Found by matching the
 # head outlines of the two pictures (the thumbs-up source is 1535 x 1024 with a smaller head).
@@ -31,7 +32,10 @@ def card(img):
     a = a.resize((round(a.width * S / a.height), S), Image.LANCZOS)
     c = Image.new("RGBA", (S, S))
     c.alpha_composite(a, (0, 0), ((a.width - S) // 2, 0))
-    return on_black(recolour_hoodie(c, K))
+    c = on_black(recolour_hoodie(c, K))
+    out = c.crop((0, 0, S, S + EXTRA))                       # stretch a hoodie row over the dark bottom edge and the spare rows
+    out.paste(c.crop((0, S - 9, S, S - 8)).resize((S, EXTRA + 9)), (0, S - 9))
+    return out
 
 
 def thumb_frame():

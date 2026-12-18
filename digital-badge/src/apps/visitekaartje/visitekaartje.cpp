@@ -18,6 +18,8 @@ static const int32_t TYPE_AT    = 400;     // the greeting starts to appear
 static const int32_t TYPE_STEP  = 70;      // one more character every this long
 static const int32_t THUMB_AT   = 2000;    // the thumb fades in
 static const int32_t THUMB_FADE = 350;
+static const int32_t THUMB_HOLD = 3500;    // the thumb stays up this long, fades out again, and comes back ...
+static const int32_t THUMB_EVERY = 9000;   // ... this long after it first appeared
 static const int32_t TAG_FADE   = 300;     // the tagline fades in once the greeting is typed
 
 // Black background (an LCD shows black with the backlight only), cyan accents.
@@ -34,16 +36,15 @@ static const int32_t BLINK_HOLD  = 80;     // ... closed ...
 static const int32_t BLINK_OPEN  = 60;     // ... half closed on the way up
 static const int EYES_X = 58, EYES_Y = 153;   // page position of the eye strip images (card_eyes_*)
 static const int AV_Y = 82;                   // page position of the 240 x 240 avatar images; bottom 2 px are off-screen so the body can rise without a gap
-static const int HEAD_X = 54, HEAD_W = 132, HEAD_H = 182;   // the still head layer: from the top of the avatar down to just under the beard
+static const int HEAD_X = 54, HEAD_W = 132, HEAD_H = 182;   // the head layer: from the top of the avatar down to just under the beard
 
-// Breathing: the head and face stay put, shoulders and hoodie rise 2 px (= one avatar pixel) for a moment and drop
-// again. Slow rest, short lift: an even up-down loop reads as bobbing. Each avatar is drawn twice: a full copy that
-// moves (the "body" container) and a clipped copy of the head on top that never moves (the "head" container).
-static const int32_t BREATH_PERIOD = 4400;   // ms per breath; tune by eye on the device
-static const int32_t BREATH_UP_AT  = 2000;   // lifted from this moment ...
-static const int32_t BREATH_UP_FOR = 1200;   // ... for this long
-static const int32_t BREATH_STEP = 200;   // ms spent at the 1 px half-way position on the way up and down
-static const int BREATH_PX = 2;
+// Breathing, same as the full-screen avatar: shoulders and hoodie rise BODY_PX, the head HEAD_PX and a moment later,
+// each breath with its own length. Each avatar is drawn twice: a full copy that moves with the shoulders (the "body"
+// container) and a clipped copy of the head on top that moves less (the "head" container).
+static const int32_t BREATH_MIN = 3800, BREATH_MAX = 5000;
+static const int     BODY_PX    = 4;
+static const int     HEAD_PX    = 2;
+static const int32_t HEAD_LAG   = 150;
 
 static const int PAGES = 3;
 static lv_obj_t *pages[PAGES];
@@ -107,8 +108,10 @@ static lv_obj_t *avatar(lv_obj_t *parent, int hx = 0, int hy = 0)
 struct Blink {
     lv_obj_t *lid[2];     // eye strip images: [0] half closed, [1] closed
     lv_obj_t *body;       // holds the full avatar image(s); moved up and down to breathe
-    int32_t t0;           // when breathing began (page shown)
-    int dy;               // current body offset
+    lv_obj_t *head;       // the head layer, moves less
+    int32_t t0;           // when the current breath began
+    int32_t len;          // how long it lasts
+    int dy, hy;           // current body and head offsets
     int32_t start;        // when the current pause began
     int32_t wait;         // how long this pause lasts
     int h;                // current eye state: 0 open, 1 half closed, 2 closed
@@ -118,11 +121,11 @@ static Blink blinks[2];   // [0] = page 1, [1] = page 3
 static void animateBlink(void *page, int32_t)
 {
     Blink &b = *(Blink *)lv_obj_get_user_data((lv_obj_t *)page);
-    int32_t ph = lv_tick_elaps(b.t0) % BREATH_PERIOD;
-    int32_t up = ph - BREATH_UP_AT;                                       // time since the lift began
-    int dy = 0;
-    if (up >= 0 && up < BREATH_UP_FOR) dy = (up < BREATH_STEP || up >= BREATH_UP_FOR - BREATH_STEP) ? -BREATH_PX / 2 : -BREATH_PX;   // half-way step in and out
+    int32_t t = lv_tick_elaps(b.t0);
+    if (t >= b.len) { b.t0 = lv_tick_get(); b.len = lv_rand(BREATH_MIN, BREATH_MAX); t = 0; }
+    int dy = breathLift(t, b.len, BODY_PX), hy = breathLift(t - HEAD_LAG, b.len, HEAD_PX);
     if (dy != b.dy) { b.dy = dy; lv_obj_set_y(b.body, dy); }
+    if (hy != b.hy) { b.hy = hy; lv_obj_set_y(b.head, AV_Y + hy); }
     int32_t dt = lv_tick_elaps(b.start) - b.wait;             // time since the blink began (negative while waiting)
     int h = 0;
     if (dt >= 0) {
@@ -146,6 +149,7 @@ static void animateBlink(void *page, int32_t)
 static void eyelids(lv_obj_t *p, lv_obj_t *body, lv_obj_t *head, int ox, int oy, Blink &b)
 {
     b.body = body;
+    b.head = head;
     static const lv_img_dsc_t *const STRIPS[] = {&card_eyes_half, &card_eyes_closed};
     for (int i = 0; i < 2; i++) {
         b.lid[i] = plain(lv_img_create(head));
@@ -215,7 +219,9 @@ static void animateHello(void *, int32_t)
     int o = t <= tagAt ? 0 : t >= tagAt + TAG_FADE ? 255 : 255 * (t - tagAt) / TAG_FADE;
     if (o != tagOpa) { lv_obj_set_style_text_opa(tagline, o, 0); tagOpa = o; }
 
-    o = t <= THUMB_AT ? 0 : t >= THUMB_AT + THUMB_FADE ? 255 : 255 * (t - THUMB_AT) / THUMB_FADE;
+    int32_t u = t < THUMB_AT ? -1 : (t - THUMB_AT) % THUMB_EVERY;             // time into this thumb cycle
+    o = u < 0 ? 0 : u < THUMB_FADE ? 255 * u / THUMB_FADE : u < THUMB_FADE + THUMB_HOLD ? 255
+      : u < 2 * THUMB_FADE + THUMB_HOLD ? 255 * (2 * THUMB_FADE + THUMB_HOLD - u) / THUMB_FADE : 0;
     if (lv_obj_get_style_img_opa(thumb, 0) != o) {
         lv_obj_set_style_img_opa(thumb, o, 0);
         lv_obj_set_style_img_opa(thumb2, o, 0);
@@ -271,8 +277,10 @@ static void showPage(int i)
         bl.wait = 1500;                                     // first blink soon after the page appears
         bl.h = 0;
         bl.t0 = lv_tick_get();
-        bl.dy = 0;
+        bl.len = lv_rand(BREATH_MIN, BREATH_MAX);
+        bl.dy = bl.hy = 0;
         lv_obj_set_y(bl.body, 0);
+        lv_obj_set_y(bl.head, AV_Y);
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, pages[k]);                      // deleted together with the page

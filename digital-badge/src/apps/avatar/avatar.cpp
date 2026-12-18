@@ -95,7 +95,7 @@ static void say(const char *s)
 // Smooth 0 -> -px -> 0 over one breath. Screen y grows downwards, so up is negative.
 static int lift(int32_t t, int px)
 {
-    return -(int)lroundf(px * (1.0f - cosf(6.2831853f * t / breathLen)) / 2.0f);
+    return breathLift(t, breathLen, px);
 }
 
 static Mood currentMood()

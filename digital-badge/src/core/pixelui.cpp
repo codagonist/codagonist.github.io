@@ -1,3 +1,4 @@
+#include <math.h>
 #include "pixelui.h"
 
 static void box(lv_obj_t *parent, int x, int y, int w, int h, lv_color_t color)
@@ -33,4 +34,9 @@ void pixelBubble(lv_obj_t *p, int x, int y, int w, int h, int tx, bool tailUp)
         box(p, tx + 2 * i, near + dir * 2 * i, 2, 2, line);
         box(p, tx + tw - 2 - 2 * i, near + dir * 2 * i, 2, 2, line);
     }
+}
+
+int breathLift(int32_t t, int32_t len, int px)
+{
+    return -(int)lroundf(px * (1.0f - cosf(6.2831853f * t / len)) / 2.0f);
 }
