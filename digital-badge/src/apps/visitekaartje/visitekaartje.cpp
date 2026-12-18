@@ -3,7 +3,7 @@
 #include "core/pixelui.h"
 #include "fonts/fonts.h"
 
-extern "C" const lv_img_dsc_t visitekaartje_avatar, visitekaartje_hello, visitekaartje_thumb;   // tools/make_avatar.py
+#include "card_art.h"                                 // tools/make_card_art.py
 
 // ---- what the card says (change here) ---------------------------------------
 static const char *NAME     = "Jeff Klunder";
@@ -26,14 +26,15 @@ static const int32_t TAG_FADE   = 300;     // the tagline fades in once the gree
 #define C_LIGHT lv_color_hex(0xBDF3FF)
 #define C_DIM   lv_color_hex(0x0E7490)
 
-// Page 1 and 3 blink: skin-coloured eyelids drop over the eyes (all values in ms or screen pixels)
+// Page 1 and 3 blink: the eyes go half closed, closed, half closed, open (all values in ms)
 static const int32_t BLINK_MIN   = 2500;   // random pause between two blinks
 static const int32_t BLINK_MAX   = 5500;
-static const int32_t BLINK_CLOSE = 70;
-static const int32_t BLINK_HOLD  = 60;
-static const int32_t BLINK_OPEN  = 90;
-#define C_LID   lv_color_hex(0xE99A80)                         // skin around the eyes; tune by eye on the device
-#define C_LASH  lv_color_hex(0x623439)
+static const int32_t BLINK_CLOSE = 60;     // half closed on the way down ...
+static const int32_t BLINK_HOLD  = 80;     // ... closed ...
+static const int32_t BLINK_OPEN  = 60;     // ... half closed on the way up
+static const int EYES_X = 58, EYES_Y = 153;   // page position of the eye strip images (card_eyes_*)
+static const int AV_Y = 82;                   // page position of the 240 x 240 avatar images; bottom 2 px are off-screen so the body can rise without a gap
+static const int HEAD_X = 54, HEAD_W = 132, HEAD_H = 182;   // the still head layer: from the top of the avatar down to just under the beard
 
 // Breathing: the head and face stay put, shoulders and hoodie rise 2 px (= one avatar pixel) for a moment and drop
 // again. Slow rest, short lift: an even up-down loop reads as bobbing. Each avatar is drawn twice: a full copy that
@@ -98,20 +99,19 @@ static lv_obj_t *headLayer(lv_obj_t *p, int x, int y, int w, int h)
 static lv_obj_t *avatar(lv_obj_t *parent, int hx = 0, int hy = 0)
 {
     lv_obj_t *a = plain(lv_img_create(parent));
-    lv_img_set_src(a, &visitekaartje_avatar);
-    lv_obj_set_pos(a, 0 - hx, 82 - hy);            // 240 x 240; bottom 2 px are off-screen so the body can rise without a gap
+    lv_img_set_src(a, &card_neutral);
+    lv_obj_set_pos(a, 0 - hx, AV_Y - hy);
     return a;
 }
 
 struct Blink {
-    lv_obj_t *lid[2];     // left and right eyelid
+    lv_obj_t *lid[2];     // eye strip images: [0] half closed, [1] closed
     lv_obj_t *body;       // holds the full avatar image(s); moved up and down to breathe
     int32_t t0;           // when breathing began (page shown)
     int dy;               // current body offset
     int32_t start;        // when the current pause began
     int32_t wait;         // how long this pause lasts
-    int h;                // current eyelid height
-    int maxH;             // height when the eye is closed
+    int h;                // current eye state: 0 open, 1 half closed, 2 closed
 };
 static Blink blinks[2];   // [0] = page 1, [1] = page 3
 
@@ -126,34 +126,31 @@ static void animateBlink(void *page, int32_t)
     int32_t dt = lv_tick_elaps(b.start) - b.wait;             // time since the blink began (negative while waiting)
     int h = 0;
     if (dt >= 0) {
-        if (dt < BLINK_CLOSE) h = b.maxH * dt / BLINK_CLOSE;
-        else if (dt < BLINK_CLOSE + BLINK_HOLD) h = b.maxH;
-        else if (dt < BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN) h = b.maxH * (BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN - dt) / BLINK_OPEN;
+        if (dt < BLINK_CLOSE) h = 1;
+        else if (dt < BLINK_CLOSE + BLINK_HOLD) h = 2;
+        else if (dt < BLINK_CLOSE + BLINK_HOLD + BLINK_OPEN) h = 1;
         else {
             b.start = lv_tick_get();
             b.wait = lv_rand(BLINK_MIN, BLINK_MAX);
         }
     }
-    h &= ~1;                                                  // even heights: the avatar's pixels are 2x2
     if (h == b.h) return;                                     // only touch the objects when it changes
     b.h = h;
-    for (lv_obj_t *l : b.lid) {
-        if (h) { lv_obj_set_height(l, h); lv_obj_clear_flag(l, LV_OBJ_FLAG_HIDDEN); }
-        else lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+    for (int i = 0; i < 2; i++) {
+        if (h == i + 1) lv_obj_clear_flag(b.lid[i], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(b.lid[i], LV_OBJ_FLAG_HIDDEN);
     }
 }
 
-// Eyelids for the avatar on page p. x[]/w[] = left/right eye patch, y = top of both, h = patch height when closed,
-// all in page pixels. Create them after the avatar image(s) so they are drawn on top.
-static void eyelids(lv_obj_t *p, lv_obj_t *body, lv_obj_t *head, int ox, int oy, Blink &b, const int x[2], const int w[2], int y, int h)
+// Blink images for the avatar on page p, drawn in the head layer (at ox, oy) on top of the avatar image(s).
+static void eyelids(lv_obj_t *p, lv_obj_t *body, lv_obj_t *head, int ox, int oy, Blink &b)
 {
-    b.maxH = h;
     b.body = body;
+    static const lv_img_dsc_t *const STRIPS[] = {&card_eyes_half, &card_eyes_closed};
     for (int i = 0; i < 2; i++) {
-        b.lid[i] = box(head, x[i] - ox, y - oy, w[i], 2, C_LID);   // x, y in page pixels; head sits at ox, oy
-        lv_obj_set_style_border_side(b.lid[i], LV_BORDER_SIDE_BOTTOM, 0);   // lash line along the lower edge
-        lv_obj_set_style_border_width(b.lid[i], 2, 0);
-        lv_obj_set_style_border_color(b.lid[i], C_LASH, 0);
+        b.lid[i] = plain(lv_img_create(head));
+        lv_img_set_src(b.lid[i], STRIPS[i]);
+        lv_obj_set_pos(b.lid[i], EYES_X - ox, EYES_Y - oy);
         lv_obj_add_flag(b.lid[i], LV_OBJ_FLAG_HIDDEN);
     }
     lv_obj_set_user_data(p, &b);                                           // the blink animation finds its data via the page
@@ -175,12 +172,10 @@ static void pageIntro(lv_obj_t *p)
     box(p, 20, 50, 200, 2, C_CYAN);
     label(p, ROLE, &pixel_20, C_LIGHT, 70);
     lv_obj_t *body = newPage(p);
-    avatar(body);                                         // 240 x 240 at x 0, y 82; bottom 2 px are off-screen so the body can rise without a gap
-    const int hx = 50, hy = 82;                           // head layer: x 50..190, down to just under the beard
-    lv_obj_t *head = headLayer(p, hx, hy, 140, 212);
-    avatar(head, hx, hy);
-    static const int x[2] = {82, 140}, w[2] = {28, 28};
-    eyelids(p, body, head, hx, hy, blinks[0], x, w, 174, 14);
+    avatar(body);
+    lv_obj_t *head = headLayer(p, HEAD_X, AV_Y, HEAD_W, HEAD_H);
+    avatar(head, HEAD_X, AV_Y);
+    eyelids(p, body, head, HEAD_X, AV_Y, blinks[0]);
 }
 
 static void pageConnect(lv_obj_t *p)
@@ -243,20 +238,19 @@ static void pageHello(lv_obj_t *p)
     lv_obj_set_pos(tagline, 32, 52 - lv_font_get_line_height(&pixel_16) / 2);
 
     lv_obj_t *body = newPage(p);                          // full copy of the avatar images; moves when breathing
-    lv_obj_t *head = headLayer(p, 58, 86, 120, 176);      // clipped copy of the head on top; never moves (hand and shoulders are outside it)
-    for (lv_obj_t *layer : (lv_obj_t *[]){body, head}) {                // images are 192 x 236 at x 24, y 86; bottom 2 px off-screen
-        int ox = layer == head ? 58 : 0, oy = layer == head ? 86 : 0;
-        lv_obj_t *hello = plain(lv_img_create(layer));              // avatar without thumb; the thumbs-up version fades in on top
-        lv_img_set_src(hello, &visitekaartje_hello);
-        lv_obj_set_pos(hello, 24 - ox, 86 - oy);
+    lv_obj_t *head = headLayer(p, HEAD_X, AV_Y, HEAD_W, HEAD_H);   // clipped copy of the head on top; never moves (hand and shoulders are outside it)
+    for (lv_obj_t *layer : (lv_obj_t *[]){body, head}) {
+        int ox = layer == head ? HEAD_X : 0, oy = layer == head ? AV_Y : 0;
+        lv_obj_t *hello = plain(lv_img_create(layer));              // avatar without thumb; the hand fades in on top
+        lv_img_set_src(hello, &card_neutral);
+        lv_obj_set_pos(hello, 0 - ox, AV_Y - oy);
         lv_obj_t *t = plain(lv_img_create(layer));
-        lv_img_set_src(t, &visitekaartje_thumb);
-        lv_obj_set_pos(t, 24 - ox, 86 - oy);
+        lv_img_set_src(t, &card_thumb);
+        lv_obj_set_pos(t, CARD_THUMB_X - ox, AV_Y + CARD_THUMB_Y - oy);
         lv_obj_set_style_img_opa(t, LV_OPA_TRANSP, 0);
         (layer == head ? thumb2 : thumb) = t;
     }
-    static const int x[2] = {92, 136}, w[2] = {24, 28};   // the thumb version's eyes are ~1 px different, the patch covers both
-    eyelids(p, body, head, 58, 86, blinks[1], x, w, 160, 12);
+    eyelids(p, body, head, HEAD_X, AV_Y, blinks[1]);
 }
 
 // ---- navigation -----------------------------------------------------------------

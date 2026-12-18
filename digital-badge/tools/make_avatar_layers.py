@@ -18,8 +18,8 @@ import sys
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-from make_avatar import HOODIE         # same bordeaux as the card
 
+HOODIE = (1.9, 0.45, 0.7)            # bordeaux: each hoodie pixel keeps its brightness, times these r, g, b factors
 OUT = "src/apps/avatar/avatar_art"
 W, H = 240, 320
 BODY_TOP = 180                       # above this row the body is hidden behind the head: not stored, not redrawn
@@ -44,14 +44,16 @@ HEART = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"]
 ZZZ = ["11111", "00010", "00100", "01000", "11111"]
 
 
-def recolour_hoodie(img):
-    """Navy hoodie -> HOODIE colour, keeping each pixel's brightness. Skin, beard and the blue outline stay."""
+def recolour_hoodie(img, k=1.0):
+    """Navy hoodie -> HOODIE colour, keeping each pixel's brightness. Skin, beard and the blue outline stay.
+    k = scale of img relative to the 240 x 320 avatar canvas (the exclusions below are in that canvas's pixels)."""
     a = np.asarray(img).copy()
     r, g, b = (a[..., i].astype(float) for i in range(3))
     lum = 0.3 * r + 0.59 * g + 0.11 * b
     hood = (b >= r - 2) & (b < 110) & (lum < 110)
-    hood[:184] = False                 # glasses and eyes are above the collar
-    hood[:239, 80:161] = False         # beard
+    hood[:int(184 * k)] = False                 # glasses and eyes are above the collar
+    cx = img.width / 2                                              # head is centred
+    hood[:int(239 * k), int(cx - 40 * k):int(cx + 41 * k)] = False   # beard
     for i in range(3):
         a[..., i] = np.where(hood, np.clip(lum * HOODIE[i], 0, 255), a[..., i])
     return Image.fromarray(a)
