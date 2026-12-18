@@ -135,6 +135,11 @@ static lv_obj_t *battLabel, *battFill;
 static void updateBattery()
 {
     if (!lv_obj_is_valid(battLabel) || !lv_obj_is_valid(battFill)) return;   // screen was replaced (e.g. app open)
+    if (batteryCharging()) {                                                 // USB: percentage reads a fake 100, show a bolt
+        lv_label_set_text(battLabel, LV_SYMBOL_CHARGE);
+        lv_obj_set_width(battFill, 10);
+        return;
+    }
     int pct = batteryPercent();
     lv_label_set_text_fmt(battLabel, "%d%%", pct);
     lv_obj_set_width(battFill, 1 + 9 * pct / 100);                           // inner width of the icon: 1..10 px
