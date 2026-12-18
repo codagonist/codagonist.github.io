@@ -36,7 +36,16 @@ void pixelBubble(lv_obj_t *p, int x, int y, int w, int h, int tx, bool tailUp)
     }
 }
 
+// Where the breath is, as a share of its length: in until INHALE, held until HOLD, out until EXHALE, then rest.
+static const float INHALE = 0.38f, HOLD = 0.46f, EXHALE = 0.86f;
+
 int breathLift(int32_t t, int32_t len, int px)
 {
-    return -(int)lroundf(px * (1.0f - cosf(6.2831853f * t / len)) / 2.0f);
+    float p = (float)(((t % len) + len) % len) / len;                       // 0..1 through the breath; a negative t wraps to the end of the last one
+    auto ease = [](float x) { return (1.0f - cosf(3.1415927f * x)) / 2.0f; };
+    float v = p < INHALE ? ease(p / INHALE)                                  // quick breath in
+            : p < HOLD ? 1.0f                                                // short pause at the top
+            : p < EXHALE ? 1.0f - ease((p - HOLD) / (EXHALE - HOLD))         // slower breath out
+            : 0.0f;                                                          // rest before the next one
+    return -(int)lroundf(px * v);
 }

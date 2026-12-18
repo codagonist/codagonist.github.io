@@ -20,8 +20,8 @@ static const char *const TAGLINE   = "Build \xC2\xB7 Code \xC2\xB7 Share";
 // ---- motion (ms and screen pixels; tune by eye on the device) ---------------
 static const int32_t BREATH_MIN = 3800, BREATH_MAX = 5000;   // each breath picks its own length
 static const int     BODY_PX    = 4;                          // how far the shoulders rise
-static const int     HEAD_PX    = 2;                          // how far the head rises
-static const int32_t HEAD_LAG   = 150;                        // the head follows the shoulders this much later
+static const int     HEAD_PX    = 1;                          // how far the head rises
+static const int32_t HEAD_LAG   = 250;                        // the head follows the shoulders this much later
 static const int     HOP_PX     = 3;                          // happy hop (BODY_PX + HOP_PX <= 8: spare picture rows)
 static const int32_t HOP_MS     = 250;
 static const int32_t BLINK_MIN  = 2500, BLINK_MAX = 6000;     // pause between blinks

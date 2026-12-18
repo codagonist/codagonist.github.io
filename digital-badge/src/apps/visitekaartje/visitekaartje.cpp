@@ -43,8 +43,8 @@ static const int HEAD_X = 54, HEAD_W = 132, HEAD_H = 182;   // the head layer: f
 // container) and a clipped copy of the head on top that moves less (the "head" container).
 static const int32_t BREATH_MIN = 3800, BREATH_MAX = 5000;
 static const int     BODY_PX    = 4;
-static const int     HEAD_PX    = 2;
-static const int32_t HEAD_LAG   = 150;
+static const int     HEAD_PX    = 1;
+static const int32_t HEAD_LAG   = 250;
 
 static const int PAGES = 3;
 static lv_obj_t *pages[PAGES];
